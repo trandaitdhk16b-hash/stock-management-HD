@@ -1,0 +1,283 @@
+{
+    "profileType":  "EXCEL_FORMULA_PROFILE",
+    "version":  "HTMV1_v20261125_1b767e42",
+    "label":  "HTMV1",
+    "sourceSha256":  "1B767E42A925F657CC52B4BEF453E9CB71A49EC895AAF937E8BCC5A5B83BC922",
+    "generatedAt":  "2026-11-25T17:00:16+07:00",
+    "hasVbaMacro":  false,
+    "externalLinks":  [
+                          {
+                              "path":  "xl/externalLinks/externalLink1.xml",
+                              "target":  "/3.%20DỮ%20LIỆU%20(D)/5.%20DỮ%20LIỆU%20NĂM/26.%202026/3.%20BÁO%20CÁO/T10/10.10.THẺ%20KHO%20MỚI%20HTMV1%20T10.2026.xlsx"
+                          },
+                          {
+                              "path":  "xl/externalLinks/externalLink2.xml",
+                              "target":  "/3.%20DỮ%20LIỆU%20(D)/1.%20VẬT%20TƯ/14.%20CHI%20PHÍ/2.%20Đơn%20giá/Bảng%20giá%202018-2026.xlsx"
+                          },
+                          {
+                              "path":  "xl/externalLinks/externalLink3.xml",
+                              "target":  "/3.%20DỮ%20LIỆU%20(D)/1.%20VẬT%20TƯ/10.%20DỰ%20PHÒNG-%20TỒN%20MIN%20MAX/2023/4.%20SPARE%20PART%20NHÀ%20MÁY%201-%202023.xlsx"
+                          },
+                          {
+                              "path":  "xl/externalLinks/externalLink4.xml",
+                              "target":  "https://htmvvn-my.sharepoint.com/personal/hangnt1_htmv_vn/Documents/4.%20QUẢN%20LÝ%20VẬT%20TƯ/7.%20Spare%20part/1.%20SPARE%20PART%20NHÀ%20MÁY%20HTMV1-%2010.2026.xlsx"
+                          }
+                      ],
+    "definedNamesCount":  2,
+    "definedNamesSample":  [
+                               {
+                                   "name":  "_xlnm._FilterDatabase",
+                                   "localSheetId":  "0",
+                                   "hidden":  true,
+                                   "formula":  "Tổng!$A$5:$AK$7817"
+                               },
+                               {
+                                   "name":  "MA_VT",
+                                   "localSheetId":  "",
+                                   "hidden":  false,
+                                   "formula":  "#REF!"
+                               }
+                           ],
+    "sheets":  [
+                   {
+                       "index":  1,
+                       "name":  "Tổng",
+                       "state":  "visible",
+                       "counts":  {
+                                      "total":  21997,
+                                      "normal":  21997,
+                                      "sharedMaster":  0,
+                                      "sharedSlave":  0,
+                                      "array":  0,
+                                      "dataTable":  0,
+                                      "cachedPresent":  21997,
+                                      "cachedMissing":  0,
+                                      "cachedZero":  5586,
+                                      "cachedEmpty":  0,
+                                      "cachedError":  5416,
+                                      "internalOnly":  12216,
+                                      "crossSheet":  0,
+                                      "externalWorkbook":  9781
+                                  },
+                       "sharedFormulaMastersCount":  0,
+                       "crossSheetReferences":  [
+
+                                                ],
+                       "externalWorkbookReferences":  [
+                                                          "[3]Xây dựng tồn min T6\u0027!",
+                                                          "[2]Sheet1!",
+                                                          "[1]Tồn cuối\u0027!"
+                                                      ],
+                       "formulaColumns":  [
+                                              {
+                                                  "colLetter":  "H",
+                                                  "distinctPatternsTotal":  1,
+                                                  "topPatterns":  [
+                                                                      {
+                                                                          "pattern":  "IFERROR(VLOOKUP(B{R},\u0027[3]Xây dựng tồn min T{R}\u0027!C${R}:N${R},7,0),0)",
+                                                                          "count":  936,
+                                                                          "rowRange":  "19-7610",
+                                                                          "formulaTypes":  [
+                                                                                               "normal"
+                                                                                           ],
+                                                                          "sampleCell":  "H19",
+                                                                          "sampleRawFormula":  "IFERROR(VLOOKUP(B19,\u0027[3]Xây dựng tồn min T6\u0027!C$8:N$4302,7,0),0)",
+                                                                          "sampleCachedValue":  "Tủ điều khiển nóc ADHC, Tủ điều khiển Robot HS220: Hi5a-N00"
+                                                                      }
+                                                                  ]
+                                              },
+                                              {
+                                                  "colLetter":  "I",
+                                                  "distinctPatternsTotal":  1,
+                                                  "topPatterns":  [
+                                                                      {
+                                                                          "pattern":  "IFERROR(VLOOKUP(B{R},\u0027[3]Xây dựng tồn min T{R}\u0027!C${R}:N${R},8,0),0)",
+                                                                          "count":  1169,
+                                                                          "rowRange":  "6-7568",
+                                                                          "formulaTypes":  [
+                                                                                               "normal"
+                                                                                           ],
+                                                                          "sampleCell":  "I6",
+                                                                          "sampleRawFormula":  "IFERROR(VLOOKUP(B6,\u0027[3]Xây dựng tồn min T6\u0027!C$8:N$4302,8,0),0)",
+                                                                          "sampleCachedValue":  "Hệ thống báo Gas xưởng Sơn"
+                                                                      }
+                                                                  ]
+                                              },
+                                              {
+                                                  "colLetter":  "J",
+                                                  "distinctPatternsTotal":  1,
+                                                  "topPatterns":  [
+                                                                      {
+                                                                          "pattern":  "IFERROR(VLOOKUP(B{R},\u0027[3]Xây dựng tồn min T{R}\u0027!C${R}:N${R},9,0),0)",
+                                                                          "count":  766,
+                                                                          "rowRange":  "10-7574",
+                                                                          "formulaTypes":  [
+                                                                                               "normal"
+                                                                                           ],
+                                                                          "sampleCell":  "J10",
+                                                                          "sampleRawFormula":  "IFERROR(VLOOKUP(B10,\u0027[3]Xây dựng tồn min T6\u0027!C$8:N$4302,9,0),0)",
+                                                                          "sampleCachedValue":  "Động cơ băng tải final"
+                                                                      }
+                                                                  ]
+                                              },
+                                              {
+                                                  "colLetter":  "K",
+                                                  "distinctPatternsTotal":  1,
+                                                  "topPatterns":  [
+                                                                      {
+                                                                          "pattern":  "IFERROR(VLOOKUP(B{R},\u0027[3]Xây dựng tồn min T{R}\u0027!C${R}:N${R},10,0),0)",
+                                                                          "count":  364,
+                                                                          "rowRange":  "46-7571",
+                                                                          "formulaTypes":  [
+                                                                                               "normal"
+                                                                                           ],
+                                                                          "sampleCell":  "K46",
+                                                                          "sampleRawFormula":  "IFERROR(VLOOKUP(B46,\u0027[3]Xây dựng tồn min T6\u0027!C$8:N$4302,10,0),0)",
+                                                                          "sampleCachedValue":  "TBA1 2 3 5"
+                                                                      }
+                                                                  ]
+                                              },
+                                              {
+                                                  "colLetter":  "U",
+                                                  "distinctPatternsTotal":  1,
+                                                  "topPatterns":  [
+                                                                      {
+                                                                          "pattern":  "SUM(P{R}:T{R})",
+                                                                          "count":  7554,
+                                                                          "rowRange":  "6-7629",
+                                                                          "formulaTypes":  [
+                                                                                               "normal"
+                                                                                           ],
+                                                                          "sampleCell":  "U6",
+                                                                          "sampleRawFormula":  "SUM(P6:T6)",
+                                                                          "sampleCachedValue":  "16"
+                                                                      }
+                                                                  ]
+                                              },
+                                              {
+                                                  "colLetter":  "X",
+                                                  "distinctPatternsTotal":  5,
+                                                  "topPatterns":  [
+                                                                      {
+                                                                          "pattern":  "IFERROR(VLOOKUP(B{R},[2]Sheet1!J${R}:N${R},5,0),0)",
+                                                                          "count":  1902,
+                                                                          "rowRange":  "10-7626",
+                                                                          "formulaTypes":  [
+                                                                                               "normal"
+                                                                                           ],
+                                                                          "sampleCell":  "X10",
+                                                                          "sampleRawFormula":  "IFERROR(VLOOKUP(B10,[2]Sheet1!J$10483:N$32136,5,0),0)",
+                                                                          "sampleCachedValue":  "0"
+                                                                      },
+                                                                      {
+                                                                          "pattern":  "#REF!",
+                                                                          "count":  16,
+                                                                          "rowRange":  "5722-7602",
+                                                                          "formulaTypes":  [
+                                                                                               "normal"
+                                                                                           ],
+                                                                          "sampleCell":  "X5722",
+                                                                          "sampleRawFormula":  "#REF!",
+                                                                          "sampleCachedValue":  "#REF!"
+                                                                      },
+                                                                      {
+                                                                          "pattern":  "IFERROR(VLOOKUP(#REF!,[2]Sheet1!J${R}:N${R},5,0),0)",
+                                                                          "count":  1,
+                                                                          "rowRange":  "3518-3518",
+                                                                          "formulaTypes":  [
+                                                                                               "normal"
+                                                                                           ],
+                                                                          "sampleCell":  "X3518",
+                                                                          "sampleRawFormula":  "IFERROR(VLOOKUP(#REF!,[2]Sheet1!J$10483:N$32136,5,0),0)",
+                                                                          "sampleCachedValue":  "0"
+                                                                      },
+                                                                      {
+                                                                          "pattern":  "220*22000",
+                                                                          "count":  1,
+                                                                          "rowRange":  "4282-4282",
+                                                                          "formulaTypes":  [
+                                                                                               "normal"
+                                                                                           ],
+                                                                          "sampleCell":  "X4282",
+                                                                          "sampleRawFormula":  "220*22000",
+                                                                          "sampleCachedValue":  "4840000"
+                                                                      },
+                                                                      {
+                                                                          "pattern":  "211.2*22000",
+                                                                          "count":  1,
+                                                                          "rowRange":  "5020-5020",
+                                                                          "formulaTypes":  [
+                                                                                               "normal"
+                                                                                           ],
+                                                                          "sampleCell":  "X5020",
+                                                                          "sampleRawFormula":  "211.2*22000",
+                                                                          "sampleCachedValue":  "4646400"
+                                                                      }
+                                                                  ]
+                                              },
+                                              {
+                                                  "colLetter":  "AE",
+                                                  "distinctPatternsTotal":  1,
+                                                  "topPatterns":  [
+                                                                      {
+                                                                          "pattern":  "COUNTIF($B${R}:$B${R},B{R})",
+                                                                          "count":  1,
+                                                                          "rowRange":  "4669-4669",
+                                                                          "formulaTypes":  [
+                                                                                               "normal"
+                                                                                           ],
+                                                                          "sampleCell":  "AE4669",
+                                                                          "sampleRawFormula":  "COUNTIF($B$7:$B$7631,B4669)",
+                                                                          "sampleCachedValue":  "1"
+                                                                      }
+                                                                  ]
+                                              },
+                                              {
+                                                  "colLetter":  "AF",
+                                                  "distinctPatternsTotal":  2,
+                                                  "topPatterns":  [
+                                                                      {
+                                                                          "pattern":  "VLOOKUP(B{R},\u0027[1]Tồn cuối\u0027!B${R}:AI${R},34,0)",
+                                                                          "count":  4641,
+                                                                          "rowRange":  "2975-7629",
+                                                                          "formulaTypes":  [
+                                                                                               "normal"
+                                                                                           ],
+                                                                          "sampleCell":  "AF2975",
+                                                                          "sampleRawFormula":  "VLOOKUP(B2975,\u0027[1]Tồn cuối\u0027!B$7:AI$3158,34,0)",
+                                                                          "sampleCachedValue":  "#N/A"
+                                                                      },
+                                                                      {
+                                                                          "pattern":  "VLOOKUP(#REF!,\u0027[1]Tồn cuối\u0027!B${R}:AI${R},34,0)",
+                                                                          "count":  2,
+                                                                          "rowRange":  "3002-3518",
+                                                                          "formulaTypes":  [
+                                                                                               "normal"
+                                                                                           ],
+                                                                          "sampleCell":  "AF3002",
+                                                                          "sampleRawFormula":  "VLOOKUP(#REF!,\u0027[1]Tồn cuối\u0027!B$7:AI$3158,34,0)",
+                                                                          "sampleCachedValue":  "#REF!"
+                                                                      }
+                                                                  ]
+                                              },
+                                              {
+                                                  "colLetter":  "AG",
+                                                  "distinctPatternsTotal":  1,
+                                                  "topPatterns":  [
+                                                                      {
+                                                                          "pattern":  "AB{R}-AF{R}",
+                                                                          "count":  4643,
+                                                                          "rowRange":  "2975-7629",
+                                                                          "formulaTypes":  [
+                                                                                               "normal"
+                                                                                           ],
+                                                                          "sampleCell":  "AG2975",
+                                                                          "sampleRawFormula":  "AB2975-AF2975",
+                                                                          "sampleCachedValue":  "#N/A"
+                                                                      }
+                                                                  ]
+                                              }
+                                          ]
+                   }
+               ]
+}

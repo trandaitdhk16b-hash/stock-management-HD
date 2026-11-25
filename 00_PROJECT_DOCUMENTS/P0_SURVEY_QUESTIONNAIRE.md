@@ -2,11 +2,11 @@
 
 - **Mã tài liệu:** `WMS-P0-SURV-001`
 - **Tầng ngữ cảnh:** `L2 – Phase Survey Working Document`
-- **Phiên bản:** `v1.0 (Approved theo DEC-18)`
+- **Phiên bản:** `v1.1 (Cập nhật DEC-21, DEC-22, P0-T05 ACCEPTED & mở khóa P0-T04)`
 - **Ngày lập / Cập nhật:** `2026-11-25`
-- **Căn cứ:** `WMS_MASTER_ROADMAP.xlsx`, `P0_INITIAL_ASSESSMENT.md`, `DECISION_LOG.md` (`v1.0`), `AI_COLLABORATION_PROTOCOL.md` (`v0.2 – APPROVED WITH CONDITIONS`)
-- **Trạng thái duyệt nội dung tài liệu (`DEC-18`):** `APPROVED` *(Chính thức làm căn cứ thu thập khảo sát P0)*
-- **Trạng thái khảo sát thực địa:** `PENDING` *(Đang chờ Owner cung cấp 3 file Excel mẫu và dữ liệu khảo sát từ 5 đầu mối)*
+- **Căn cứ:** `WMS_MASTER_ROADMAP.xlsx`, `P0_INITIAL_ASSESSMENT.md`, `DECISION_LOG.md` (`v1.1`), `AI_COLLABORATION_PROTOCOL.md` (`v0.2 – APPROVED WITH CONDITIONS`), `WMS_CORE_REQ_EXCEL_SYNC_AND_RECONCILIATION.md` (`v1.0`)
+- **Trạng thái duyệt nội dung tài liệu (`DEC-18`, `DEC-21`):** `APPROVED` *(Chính thức làm căn cứ thực thi P0-T04 và thu thập khảo sát P0)*
+- **Trạng thái khảo sát thực địa:** `IN PROGRESS (P0-T04 đã mở khóa trên 3 file Excel; khảo sát 5 đầu mối còn PENDING)`
 
 ---
 
@@ -46,25 +46,25 @@
 
 ### 3.2. Trọng tâm khảo sát mới của `P0-T04` trên 3 file Excel hiện tại (Phân công 3 Worker)
 
-> **Ràng buộc bắt buộc:** Chưa tự ý chỉnh sửa 3 file Excel gốc. Chưa tự thiết kế Database chính thức hoặc viết code khi chưa đủ dữ liệu và chưa được Owner phê duyệt. Chỉ triển khai sau khi Owner cung cấp đủ 3 file mẫu vào `03_EXCEL_DATA/` và chạy bước trích xuất `P0-T05`.
+> **Ràng buộc bắt buộc:** Đã hoàn tất `P0-T05` (`ACCEPTED` theo `DEC-21`) và mở khóa `P0-T04` (`DEC-22`). Các Agent chỉ đọc hồ sơ nhẹ `06_CHECKPOINTS/EXCEL_PROFILE_20261125/`; không sửa 3 file Excel gốc; không tự thiết kế DB chính thức hoặc viết code. Đồng thời bám sát `WMS-REQ-EXL-001` (`v1.0`, gồm chốt `4a` Manager đề xuất → Admin duyệt, `4b` cột chéo `AD`/`AB` chỉ hiển thị tham khảo, và bổ sung tính `SL cần đặt >= MIN` + xuất báo cáo Excel form 5 cột đỏ).
 
 | Mã phân tích | Vai trò phụ trách | Phạm vi khảo sát & phân tích chuyên sâu 3 file Excel hiện tại | Đầu ra phân tích | Trạng thái |
 |---|---|---|---|---|
-| **EXL-BE-01** | **Worker 1 – Back-End** | Phân tích **cấu trúc dữ liệu** từng file/sheet (`HTMV1`, `HTMV2`, `Thẻ kho`): dòng tiêu đề, tên cột nguyên bản, kiểu dữ liệu, cột tính toán/công thức, cột ngoài phạm vi cần bảo toàn, khóa định danh mã vật tư. | Báo cáo phân tích cấu trúc & quan hệ dữ liệu Excel | `PENDING` *(chờ 3 file mẫu)* |
-| **EXL-BE-02** | **Worker 1 – Back-End** | Phân tích **quan hệ dữ liệu** giữa `HTMV1`, `HTMV2` và `Thẻ kho` (khóa đối chiếu, phân tách dữ liệu độc lập 2 nhà máy, điểm giao danh mục chung), **quy tắc nghiệp vụ tiềm ẩn trong bảng tính/công thức** và **đánh giá khả năng chuyển đổi sang Database mới** *(chỉ đánh giá & đề xuất, chưa thiết kế DB chính thức hay tạo DB)*. | Đánh giá ánh xạ nghiệp vụ & khả năng chuyển đổi sang DB mới | `PENDING` *(chờ 3 file mẫu)* |
-| **EXL-FE-01** | **Worker 2 – Front-End** | Phân tích **quy trình sử dụng Excel hiện tại** của người dùng kho & Admin (cách nhập liệu, lọc/tìm kiếm, đối chiếu, tổng hợp, in/xuất báo cáo, điểm gây nhầm lẫn/thao tác thủ công lặp lại) để xác định **nhu cầu giao diện, bố cục bảng, luồng thao tác Preview/duyệt gộp và trải nghiệm người dùng** cho WMS mới. | Phân tích quy trình dùng Excel → nhu cầu giao diện & thao tác | `PENDING` *(chờ 3 file mẫu & phản hồi kho)* |
-| **EXL-QC-01** | **Worker 3 – Tester / QC (Mode A)** | Kiểm tra độc lập **tính toàn vẹn dữ liệu** (`Extraction Integrity` đối chiếu bản gốc), phát hiện **dòng trùng lặp** (trùng hợp lệ vs trùng cần gộp), **thiếu dữ liệu** (ô trống vs số `0`, thiếu mã vật tư, lệch giữa file nhà máy và `Thẻ kho`), sai định dạng và tổng hợp **danh mục rủi ro chuyển đổi dữ liệu** gửi Boss ghi vào `05_QC_REPORTS/`. | Báo cáo kiểm định chất lượng dữ liệu & rủi ro chuyển đổi tại `05_QC_REPORTS/` | `PENDING` *(chờ 3 file mẫu & `P0-T05`)* |
+| **EXL-BE-01** | **BACK-END – WMS** | Phân tích **cấu trúc dữ liệu** từng file/sheet (`HTMV1`, `HTMV2`, `Thẻ kho`): dòng tiêu đề lệch (`R4–R5` vs `R5–R6`), ánh xạ cột theo tiêu đề, kiểu dữ liệu, công thức/External Links, bảo toàn khóa mã vật tư text số `0` đầu, cột tồn chéo `AD`/`AB` (`4b`), cụm cột tính đặt hàng `AG:AK` (`HTMV1`) & `AE:AJ` (`HTMV2`). | `00_PROJECT_DOCUMENTS/P0_T04_EXCEL_ANALYSIS_BE.md` | `IN PROGRESS` |
+| **EXL-BE-02** | **BACK-END – WMS** | Phân tích **quan hệ dữ liệu & phân luồng cứng H1/H2** (xử lý riêng mã có ở cả H1 & H2), tách dòng trùng thật vs `"Mã mới"`, cơ chế tự tính `SL cần đặt >= MIN` & form xuất Excel sau cập nhật (`REQ-EXL-PEND-11`), làm rõ `REQ-EXL-PEND-01, 03..07, 09..11` và **đánh giá khả năng chuyển đổi sang Database mới** *(chỉ đánh giá & đề xuất, chưa thiết kế DB chính thức hay tạo DB)*. | `00_PROJECT_DOCUMENTS/P0_T04_EXCEL_ANALYSIS_BE.md` | `IN PROGRESS` |
+| **EXL-FE-01** | **FRONT-END – WMS** | Phân tích **quy trình sử dụng Excel hiện tại** & nhu cầu UI/UX cho 4 nhóm màn hình: (1) Nạp & đối chiếu tách luồng H1/H2 (hiển thị tham khảo cột chéo `AD`/`AB` theo `4b`); (2) Preview giữ nguyên & nhóm gần dòng trùng mã, đề xuất bổ sung mã mới xuống cuối; (3) Cảnh báo sai khác **6 yếu tố**, Hàng đợi phê duyệt duy nhất Admin (Manager đề xuất theo `4a`), Audit Trail **4 yếu tố**; (4) Màn hình & xuất báo cáo Excel sau cập nhật theo form 5 cột đỏ (`SL cần đặt`, `Mục đích sử dụng`, `Người đặt`, `Xưởng`, `Thông tin cần sửa`). | `00_PROJECT_DOCUMENTS/P0_T04_EXCEL_ANALYSIS_FE.md` | `IN PROGRESS` |
+| **EXL-QC-01** | **TESTER – WMS (Mode A)** | Kiểm định độc lập đầu ra `EXL-BE-01/02` & `EXL-FE-01` đối chiếu hồ sơ `P0-T05` & `WMS-REQ-EXL-001 v1.0`: toàn vẹn dữ liệu, trùng lặp, thiếu dữ liệu, rủi ro trộn chéo `H1↔H2`, bảo toàn mã số `0` đầu, RBAC (`4a`), tham khảo cột chéo (`4b`), tính `SL cần đặt >= MIN` & xuất báo cáo Excel, lập bộ tiêu chí kiểm thử đủ 7 nhóm QA gửi BOSS ghi vào `05_QC_REPORTS/`. | `05_QC_REPORTS/P0_T04_EXCEL_QC_REPORT.md` *(BOSS ghi theo Mode A)* | `PENDING (chờ BE+FE)` |
 
 ---
 
-## 4. THIẾT KẾ TIẾP NHẬN EXCEL & `PARSE ONCE – PROFILE FOREVER` (`DEC-03`, `DEC-07`)
+## 4. THIẾT KẾ TIẾP NHẬN EXCEL & `PARSE ONCE – PROFILE FOREVER` (`DEC-03`, `DEC-07`, `P0-T05 = ACCEPTED`)
 
-### 4.1. Danh sách 3 workbook mẫu cần tiếp nhận vào `03_EXCEL_DATA/`
-| STT | Tên đại diện | Mục đích sử dụng trong P0 | Vị trí tiếp nhận | Phiên bản & `SHA-256` | Trạng thái |
-|---|---|---|---|---|---|
-| 1 | File vật tư nhà máy **HTMV1** | Trích xuất cấu trúc, công thức, cột ngoài phạm vi & mẫu biên P1 | `03_EXCEL_DATA/` *(giữ nguyên bản gốc)* | `PENDING` | `PENDING` |
-| 2 | File vật tư nhà máy **HTMV2** | Trích xuất cấu trúc, so sánh tương đồng/khác biệt với HTMV1 | `03_EXCEL_DATA/` *(giữ nguyên bản gốc)* | `PENDING` | `PENDING` |
-| 3 | File **Thẻ kho** | Trích xuất khóa đối chiếu mã vật tư, phát hiện thiếu bản ghi/ô trống/số 0/dòng trùng | `03_EXCEL_DATA/` *(giữ nguyên bản gốc)* | `PENDING` | `PENDING` |
+### 4.1. Danh sách 3 workbook mẫu đã tiếp nhận tại `03_EXCEL_DATA/1. File vật tư lưu trữ/`
+| STT | Tên đại diện | Tệp thực tế | Phiên bản & `SHA-256` (Bất biến 100%) | Trạng thái `P0-T05` |
+|---|---|---|---|---|
+| 1 | File vật tư nhà máy **HTMV1** | `Spare H1.xlsx` (`4,17 MB`) | `HTMV1_v20261125_1b767e42` (`1B767E42...83BC922`) | **`ACCEPTED`** |
+| 2 | File vật tư nhà máy **HTMV2** | `Spare H2.xlsx` (`2,22 MB`) | `HTMV2_v20261125_f9798838` (`F9798838...5443089`) | **`ACCEPTED`** |
+| 3 | File **Thẻ kho** | `6.THẺ KHO TỔNG H1+H2 THÁNG 11.2026 (2).xlsx` (`6,88 MB`) | `THEKHO_v20261125_5e25c936` (`5E25C936...53E24AC`) | **`ACCEPTED`** |
 
 > **Quy tắc bảo vệ tức thời:** Không tự ý chỉnh sửa file gốc; `.gitignore` đã xác minh chặn `03_EXCEL_DATA/*` và `*.xls*`; chỉ chạy trích xuất sau khi Owner cung cấp file và cho phép thực hiện.
 
@@ -140,6 +140,13 @@
 | **ADM-05** | `P5`, `P6` | Kỳ vọng đối với **Web Demo (P5)** và định hướng **đóng gói/cài đặt (P6)** trên máy được Admin duyệt (chỉ ghi nhận yêu cầu kiến trúc; thực thi P6 khóa chặt theo chuỗi `Web Demo → Người dùng kiểm thử → Người dùng nghiệm thu → Người dùng ra lệnh rõ ràng → P6 đóng gói và cài đặt`, không tự mặc định công nghệ đóng gói)? | Worker 2 + Worker 1 | Xác nhận yêu cầu trải nghiệm đầu cuối P5/P6 | `PENDING` |
 | **ADM-06** | `VM-12` | Xác nhận lại phạm vi **Mobile (Android/iOS)** ở trạng thái `DEFERRED`: trong tương lai nếu mở rộng Mobile sẽ ưu tiên nhóm thao tác nào (tra cứu, kiểm kê, quét mã, duyệt phiếu...) để Worker 1 thiết kế API tương thích ngay từ đầu? | Worker 1 | Ghi nhận định hướng API tương thích (chưa triển khai) | `DEFERRED` |
 
+### 5.6. Câu hỏi bổ sung chốt quy tắc bài toán Excel & Báo cáo đặt vật tư (`WMS-REQ-EXL-001 v1.0` – `DEC-21`)
+> *Ghi chú:* `REQ-EXL-PEND-02` (cột tồn chéo `AD`/`AB` chỉ hiển thị tham khảo, không tính vào tồn kho quản lý, không tự sửa/đồng bộ) và `REQ-EXL-PEND-08` (Manager gửi đề xuất, Admin duyệt mới được bổ sung) đã chốt **`RESOLVED`**. 9 mục còn lại cần chốt sau `P0-T04`:
+> - **`REQ-EXL-PEND-01`:** Tiêu chí định lượng phân biệt dòng `THEKHO` thuộc H1 / H2 / cả hai (`E`/`F > 0`, kho con `G:J`/`L:R`, hay khối `T:Y`/`Z:AF`).
+> - **`REQ-EXL-PEND-03`, `04`, `05`, `09`:** Trường đối chiếu sai khác 6 yếu tố & chuẩn hóa `NBSP`/khoảng trắng; xử lý `386+`/`2.291` dòng `"Mã mới"`; vai trò Sheet 1 vs Sheet 2 `THEKHO` (`23` mã trùng S1, `18` dòng cuối ngoài `SUM`); ma trận ô trống / `0` cứng / `"0"` / `" "` / `#N/A`.
+> - **`REQ-EXL-PEND-06`, `07`, `10`:** Thứ tự sắp xếp phụ dòng cùng mã & phạm vi áp dụng; bộ trường điền sẵn & kế thừa công thức khi thêm mã mới xuống cuối; cơ chế DB/xuất file phiên bản mới & xử lý `10 External Links`.
+> - **`REQ-EXL-PEND-11`:** Chốt danh sách cột trái đầy đủ đi kèm 5 cột đỏ (`SL cần đặt`, `Mục đích sử dụng`, `Người đặt`, `Xưởng`, `Thông tin cần sửa` – gồm bổ sung cột `Thông tin cần sửa` cho `HTMV2`), điều kiện lọc dòng xuất Excel, công thức chính xác tính `SL cần đặt >= MIN` theo mức ưu tiên (`DEC-13`) và quy tắc xử lý dòng trống `Min` trên `HTMV2`.
+
 ---
 
 ## 6. CƠ CHẾ QUẢN LÝ TASK & BÀN GIAO 3 WORKER (ĐỒNG BỘ `AI_COLLABORATION_PROTOCOL.md v0.2`)
@@ -150,8 +157,8 @@ Toàn bộ cơ chế giao việc, 8 trường Task Contract + `Allowed Files`, F
 
 | Task ID | Owner | Receiver | Chế độ điều phối | Status | Input bắt buộc | Output | Acceptance Criteria & Handoff / Failure Handling |
 |---|---|---|---|---|---|---|---|
-| **P0-T05** | **Antigravity Boss** + **Worker 1** | Boss → **Worker 3 (Mode A)** → Owner | **Tuần tự trước `P0-T04`** | `NOT STARTED` | 3 file mẫu `HTMV1`, `HTMV2`, `Thẻ kho` đặt tại `03_EXCEL_DATA/` + lệnh cho phép trích xuất | Bản ghi `SHA-256`, versioning & bộ hồ sơ 7 thành phần `Parse Once – Profile Forever` tại `06_CHECKPOINTS/EXCEL_PROFILE_<VER>/` | File gốc bất biến 100%; `.gitignore` chặn commit; Tester (Mode A) đối chiếu `Extraction Integrity` khớp 100% số sheet/dòng/cột. Sai lệch → `FAILED`, không giao phân tích. |
-| **P0-T04** | **Worker 1 + Worker 2 + Worker 3 (Mode A)** *(theo `DEC-02`)* | Boss → Owner | **W1 & W2 chạy Song song** sau khi xong `P0-T05` *(file tách biệt)*; **W3 kiểm định Tuần tự** | `NOT STARTED` | Hồ sơ cấu trúc/công thức từ `P0-T05` + quy trình dùng Excel từ kho | Báo cáo phân tích 3 file Excel: W1 (cấu trúc, quan hệ, nghiệp vụ, khả năng chuyển đổi DB mới); W2 (quy trình dùng Excel → nhu cầu UI/thao tác); W3 (toàn vẹn, trùng lặp, thiếu dữ liệu, rủi ro chuyển đổi – Boss ghi vào `05_QC_REPORTS/`) | Không sửa file gốc; không tự thiết kế DB chính thức hay viết code; mọi mục chưa xác minh ghi `PENDING`. Nếu phát hiện rủi ro/sai lệch → lập `BUG-P0-xxx` hoặc báo Owner quyết định. |
+| **P0-T05** | **Antigravity Boss** + **BACK-END** | BOSS → **TESTER (Mode A)** → Owner | **Đã hoàn tất trước `P0-T04`** | `ACCEPTED` | 3 file mẫu `HTMV1`, `HTMV2`, `Thẻ kho` tại `03_EXCEL_DATA/` | 21 tệp tại `06_CHECKPOINTS/EXCEL_PROFILE_20261125/` + 3 báo cáo `05_QC_REPORTS/EXTRACTION_INTEGRITY_*.md` | Đạt `PASS` 3/3 Workbook (0 lỗi mở) & Owner nghiệm thu `ACCEPTED` theo `DEC-21`. Không chạy lại. |
+| **P0-T04** | **BACK-END + FRONT-END + TESTER (Mode A)** *(theo `DEC-02`, `DEC-21`, `DEC-22`)* | BOSS → Owner | **BE & FE chạy Song song** *(file tách biệt)*; **Tester kiểm định Tuần tự** | `IN PROGRESS` | Hồ sơ nhẹ `06_CHECKPOINTS/EXCEL_PROFILE_20261125/` + `WMS-REQ-EXL-001 v1.0` | `P0_T04_EXCEL_ANALYSIS_BE.md`, `P0_T04_EXCEL_ANALYSIS_FE.md`, `05_QC_REPORTS/P0_T04_EXCEL_QC_REPORT.md` | Không đọc/sửa Excel gốc; không tự thiết kế DB chính thức/viết code; đối chiếu khớp 100% số liệu `P0-T05`; mọi mục chưa xác minh ghi `PENDING`; Tester Mode A kiểm định độc lập (`0` file sửa). |
 | **P0-T06** | **Worker 1 (Back-End)** | Boss → **Worker 2** & **Worker 3** | **Song song** được phần hạ tầng độc lập với khảo sát client `P0-T07`; **Tuần tự trước** phần ghép UX báo cáo `P0-T07` | `NOT STARTED` | Câu trả lời 5 đầu mối (`IT`, `Mas-aio`, `HTMV1`, `HTMV2`, `Admin`) + kết quả `P0-T04`/`P0-T05` | `P0_ARCHITECTURE_AND_INFRA.md` + phần lõi `P0_EXCEL_AND_BUSINESS_RULES.md` + đề xuất Tech Stack | Đóng hoặc gắn rõ `PENDING` cho `VM-01`–`VM-11`; bảo toàn 3 máy chủ; tách rõ chi phí hạ tầng vs lưu trữ 2–4 triệu/năm. Có giả định ngầm → Tester gắn `FAILED` trả về W1. |
 | **P0-T07** | **Worker 2 (Front-End)** *(theo `DEC-05`)* | Boss → **Worker 1** & **Worker 3** | **2 chặng:** (a) Khảo sát thiết bị/mẫu báo cáo **Song song** `P0-T06`; (b) Chốt luồng màn hình **Tuần tự sau** đặc tả lõi `P0-T06` | `NOT STARTED` | Mẫu báo cáo 2 nhà máy + dữ liệu thiết bị IT + kết quả `EXL-FE-01` + đặc tả lõi W1 được Boss xác nhận | `P0_UX_AND_CLIENT_SURVEY.md` (thiết bị PC/Laptop, luồng Preview/gộp dòng, trạng thái Offline/Sync, mẫu báo cáo P1, đầu vào P6) | Khớp 100% quy tắc nghiệp vụ W1; không suy diễn công thức; không mặc định công nghệ đóng gói P6. Lệch trường dữ liệu → `FAILED` trả về W2. |
 | **P0-T08** | **Worker 3 (Tester – Mode A)** | **Boss** *(ghi `05_QC_REPORTS/`)* → Owner | **Tuần tự sau** khi Boss cố định phiên bản đầu ra `P0-T04`..`P0-T07` | `NOT STARTED` | Phiên bản cố định của `P0-T04`..`P0-T07` + Excel Profile | `MASTER_TEST_STRATEGY.md` & `05_QC_REPORTS/P0_QC_AUDIT.md` *(Boss ghi theo Mode A)* | Kiểm chứng chéo mọi mục `Đã xác nhận`/`PENDING`; đủ kịch bản biên P1 & kịch bản bắt buộc P5 (30–50+ user, đứt mạng, lỗi server, backup/restore); không cấp `PASS` khi thiếu bằng chứng. |
@@ -166,3 +173,4 @@ Toàn bộ cơ chế giao việc, 8 trường Task Contract + `Allowed Files`, F
 | `v0.1` | 2026-11-25 | Khởi tạo | Tạo bảng hỏi khảo sát 5 nhóm đầu mối và khung Task Contract ban đầu. |
 | `v0.2` | 2026-11-25 | Mục 1, 3, 4, 6 | Làm rõ `DEC-18`, mở rộng `LEG-01`–`07`, hoàn thiện 7 thành phần `Parse Once – Profile Forever`, khung 8 trường bàn giao & khóa P6 5 bước. |
 | `v1.0` | 2026-11-25 | Toàn văn (`DEC-18`, `DEC-02`, `DEC-20`) | Nâng lên **`v1.0 (Approved)`** theo `DEC-18`; cập nhật Mục 3 theo **`DEC-02 = APPROVED (RESOLVED)`** (dừng tìm kiếm source code/DB cũ, chuyển trọng tâm `P0-T04` sang phân tích 3 file Excel cho Worker 1/2/3: `EXL-BE-01`, `EXL-BE-02`, `EXL-FE-01`, `EXL-QC-01`); đồng bộ Mục 6 với `AI_COLLABORATION_PROTOCOL.md v0.2` (Mode A mặc định & điều phối Song song/Tuần tự). |
+| `v1.1` | 2026-11-25 | Mục 3, 4, 5.6, 6.1 | Đồng bộ `DEC-21` & `DEC-22`: ghi nhận **`P0-T05 = ACCEPTED`** (3 file mẫu kèm SHA-256), mở khóa **`P0-T04 = IN PROGRESS`**, bổ sung Mục 5.6 chốt `REQ-EXL-PEND-02`/`08` & 9 mục `REQ-EXL-PEND` còn lại (bao gồm `REQ-EXL-PEND-11` form xuất báo cáo Excel 5 cột đỏ & công thức `SL cần đặt >= MIN`). |

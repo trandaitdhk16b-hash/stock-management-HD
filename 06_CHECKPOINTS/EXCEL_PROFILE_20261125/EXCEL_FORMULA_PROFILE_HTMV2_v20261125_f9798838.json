@@ -1,0 +1,161 @@
+{
+    "profileType":  "EXCEL_FORMULA_PROFILE",
+    "version":  "HTMV2_v20261125_f9798838",
+    "label":  "HTMV2",
+    "sourceSha256":  "F979883844C43BC3F0DF91AE97D6BAB0353C425D2F7DD3C14E6D077405443089",
+    "generatedAt":  "2026-11-25T17:00:35+07:00",
+    "hasVbaMacro":  false,
+    "externalLinks":  [
+                          {
+                              "path":  "xl/externalLinks/externalLink1.xml",
+                              "target":  "https://htmvvn-my.sharepoint.com/personal/hangnt1_htmv_vn/Documents/4.%20QUẢN%20LÝ%20VẬT%20TƯ/1.%20Thẻ%20kho/HTMV2/1.THẺ%20KHO%20TỔNG%20ME%20HTMV2-THÁNG%2011.2026.xlsx"
+                          },
+                          {
+                              "path":  "xl/externalLinks/externalLink2.xml",
+                              "target":  "https://htmvvn-my.sharepoint.com/personal/hangnt1_htmv_vn/Documents/4.%20QUẢN%20LÝ%20VẬT%20TƯ/1.%20Thẻ%20kho/HTMV1/1.THẺ%20KHO%20TỔNG%20T11.2026-HTMV1.xlsx"
+                          },
+                          {
+                              "path":  "xl/externalLinks/externalLink3.xml",
+                              "target":  "file:///\\\\BD9DC7F3\\10.%2002MEYCMH0526-HTMV2%20(T4L2).xlsx"
+                          }
+                      ],
+    "definedNamesCount":  1,
+    "definedNamesSample":  [
+                               {
+                                   "name":  "_xlnm._FilterDatabase",
+                                   "localSheetId":  "0",
+                                   "hidden":  true,
+                                   "formula":  "Tổng!$A$6:$AJ$6597"
+                               }
+                           ],
+    "sheets":  [
+                   {
+                       "index":  1,
+                       "name":  "Tổng",
+                       "state":  "visible",
+                       "counts":  {
+                                      "total":  19520,
+                                      "normal":  13195,
+                                      "sharedMaster":  159,
+                                      "sharedSlave":  6166,
+                                      "array":  0,
+                                      "dataTable":  0,
+                                      "cachedPresent":  19520,
+                                      "cachedMissing":  0,
+                                      "cachedZero":  10725,
+                                      "cachedEmpty":  0,
+                                      "cachedError":  1,
+                                      "internalOnly":  6327,
+                                      "crossSheet":  0,
+                                      "externalWorkbook":  13193
+                                  },
+                       "sharedFormulaMastersCount":  159,
+                       "crossSheetReferences":  [
+
+                                                ],
+                       "externalWorkbookReferences":  [
+                                                          "[1]Tồn kho tháng 11.2026\u0027!",
+                                                          "[2]Tồn kho T11\u0027!",
+                                                          "[3]T4L2 - H2\u0027!"
+                                                      ],
+                       "formulaColumns":  [
+                                              {
+                                                  "colLetter":  "O",
+                                                  "distinctPatternsTotal":  2,
+                                                  "topPatterns":  [
+                                                                      {
+                                                                          "pattern":  "4+32",
+                                                                          "count":  1,
+                                                                          "rowRange":  "3161-3161",
+                                                                          "formulaTypes":  [
+                                                                                               "normal"
+                                                                                           ],
+                                                                          "sampleCell":  "O3161",
+                                                                          "sampleRawFormula":  "4+32",
+                                                                          "sampleCachedValue":  "36"
+                                                                      },
+                                                                      {
+                                                                          "pattern":  "33+100",
+                                                                          "count":  1,
+                                                                          "rowRange":  "6049-6049",
+                                                                          "formulaTypes":  [
+                                                                                               "normal"
+                                                                                           ],
+                                                                          "sampleCell":  "O6049",
+                                                                          "sampleRawFormula":  "33+100",
+                                                                          "sampleCachedValue":  "133"
+                                                                      }
+                                                                  ]
+                                              },
+                                              {
+                                                  "colLetter":  "S",
+                                                  "distinctPatternsTotal":  1,
+                                                  "topPatterns":  [
+                                                                      {
+                                                                          "pattern":  "SUM(N{R}:R{R})",
+                                                                          "count":  6325,
+                                                                          "rowRange":  "7-6504",
+                                                                          "formulaTypes":  [
+                                                                                               "shared"
+                                                                                           ],
+                                                                          "sampleCell":  "S7",
+                                                                          "sampleRawFormula":  "SUM(N7:R7)",
+                                                                          "sampleCachedValue":  "4"
+                                                                      }
+                                                                  ]
+                                              },
+                                              {
+                                                  "colLetter":  "Y",
+                                                  "distinctPatternsTotal":  1,
+                                                  "topPatterns":  [
+                                                                      {
+                                                                          "pattern":  "VLOOKUP(B{R},\u0027[3]T{R}L{R} - H{R}\u0027!$B${R}:$AC${R},28,0)",
+                                                                          "count":  11,
+                                                                          "rowRange":  "298-6114",
+                                                                          "formulaTypes":  [
+                                                                                               "normal"
+                                                                                           ],
+                                                                          "sampleCell":  "Y298",
+                                                                          "sampleRawFormula":  "VLOOKUP(B298,\u0027[3]T4L2 - H2\u0027!$B$6:$AC$520,28,0)",
+                                                                          "sampleCachedValue":  "1"
+                                                                      }
+                                                                  ]
+                                              },
+                                              {
+                                                  "colLetter":  "AB",
+                                                  "distinctPatternsTotal":  1,
+                                                  "topPatterns":  [
+                                                                      {
+                                                                          "pattern":  "IFERROR(VLOOKUP(B{R},\u0027[1]Tồn kho tháng 11.2026\u0027!B${R}:L${R},11,0),0)",
+                                                                          "count":  6591,
+                                                                          "rowRange":  "7-6597",
+                                                                          "formulaTypes":  [
+                                                                                               "normal"
+                                                                                           ],
+                                                                          "sampleCell":  "AB7",
+                                                                          "sampleRawFormula":  "IFERROR(VLOOKUP(B7,\u0027[1]Tồn kho tháng 11.2026\u0027!B$5:L$4184,11,0),0)",
+                                                                          "sampleCachedValue":  "0"
+                                                                      }
+                                                                  ]
+                                              },
+                                              {
+                                                  "colLetter":  "AC",
+                                                  "distinctPatternsTotal":  1,
+                                                  "topPatterns":  [
+                                                                      {
+                                                                          "pattern":  "IFERROR(VLOOKUP(B{R},\u0027[2]Tồn kho T{R}\u0027!B${R}:I${R},8,0),0)",
+                                                                          "count":  6591,
+                                                                          "rowRange":  "7-6597",
+                                                                          "formulaTypes":  [
+                                                                                               "normal"
+                                                                                           ],
+                                                                          "sampleCell":  "AC7",
+                                                                          "sampleRawFormula":  "IFERROR(VLOOKUP(B7,\u0027[2]Tồn kho T11\u0027!B$6:I$5522,8,0),0)",
+                                                                          "sampleCachedValue":  "0"
+                                                                      }
+                                                                  ]
+                                              }
+                                          ]
+                   }
+               ]
+}

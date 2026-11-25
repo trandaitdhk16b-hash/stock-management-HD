@@ -1,0 +1,78 @@
+{
+  "schemaVersion": "1.0",
+  "project": "1. WMS_PROJECT",
+  "projectId": "8754930d-9e0d-4e4b-8abf-45e0e94d5b66",
+  "updatedAt": "2026-11-25T19:52:00+07:00",
+  "coordinationMode": "PA1_4_PROJECT_CHATS_PEER_MESSAGING_VERIFIED",
+  "activePrimaryConversation": {
+    "title": "BOSS – WMS",
+    "conversationId": "5750d341-0248-4cae-928b-55615e16adf0"
+  },
+  "latestSessionCheckpoint": "06_CHECKPOINTS/SESSION_CHECKPOINT_20261125_02.md",
+  "handedOffFrom": {
+    "title": "Khôi Phục Phiên WMS",
+    "conversationId": "b3b3d9ab-2c7e-4b0d-b09e-065d7c86e1c5",
+    "handedOffAt": "2026-11-25T19:33:00+07:00"
+  },
+  "fallbackSubagentsConfigured": true,
+  "dryRunVerification": {
+    "status": "PASS",
+    "reportPath": "05_QC_REPORTS/AGENT_SYSTEM_4ROLE_TEST.md",
+    "verifiedAt": "2026-11-25T19:25:32+07:00"
+  },
+  "legacyConversationsPreserved": [
+    { "title": "Khôi Phục Phiên WMS", "conversationId": "b3b3d9ab-2c7e-4b0d-b09e-065d7c86e1c5" },
+    { "title": "OLD", "conversationId": "cb5db0a0-7417-4a8d-992a-5cef566ab724" }
+  ],
+  "roles": {
+    "boss": {
+      "projectChatTitle": "BOSS – WMS",
+      "projectChatId": "5750d341-0248-4cae-928b-55615e16adf0",
+      "customAgent": ".agents/rules/wms-boss-orchestrator.md",
+      "status": "RUNNING",
+      "currentTaskId": "P0-GOV-SYNC",
+      "allowedFiles": [
+        "00_PROJECT_DOCUMENTS/WMS_CORE_REQ_EXCEL_SYNC_AND_RECONCILIATION.md",
+        "00_PROJECT_DOCUMENTS/DECISION_LOG.md",
+        "00_PROJECT_DOCUMENTS/PROJECT_STATE.md",
+        "00_PROJECT_DOCUMENTS/P0_SURVEY_QUESTIONNAIRE.md",
+        "06_CHECKPOINTS/*",
+        "05_QC_REPORTS/*"
+      ]
+    },
+    "frontend": {
+      "projectChatTitle": "FRONT-END – WMS",
+      "projectChatId": "3ae3fad6-a677-4454-acd4-eed00f7282ce",
+      "customAgent": ".agents/agents/wms-frontend.md",
+      "status": "IDLE",
+      "currentTaskId": null,
+      "allowedFiles": []
+    },
+    "backend": {
+      "projectChatTitle": "BACK-END – WMS",
+      "projectChatId": "edea3d66-c34c-4fbe-854a-a4e30b0d2b81",
+      "customAgent": ".agents/agents/wms-backend.md",
+      "status": "IDLE",
+      "currentTaskId": null,
+      "allowedFiles": []
+    },
+    "tester": {
+      "projectChatTitle": "TESTER – WMS",
+      "projectChatId": "a120b2aa-b2f3-47e7-ad37-b4497b437a20",
+      "customAgent": ".agents/agents/wms-tester.md",
+      "mode": "MODE_A_READ_ONLY",
+      "qaScopesCount": 7,
+      "status": "IDLE",
+      "currentTaskId": null,
+      "allowedFiles": []
+    }
+  },
+  "tasks": {
+    "P0-T01": { "status": "ACCEPTED", "owner": "boss" },
+    "P0-T02": { "status": "PASS", "owner": "boss" },
+    "P0-T03": { "status": "ACCEPTED", "owner": "boss" },
+    "P0-T05": { "status": "ACCEPTED", "owner": "boss+backend+tester" },
+    "P0-T04": { "status": "IN_PROGRESS", "owner": "backend+frontend+tester" }
+  },
+  "openBugs": []
+}

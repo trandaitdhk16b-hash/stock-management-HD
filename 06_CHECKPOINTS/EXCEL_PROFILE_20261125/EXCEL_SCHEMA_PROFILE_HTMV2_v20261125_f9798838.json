@@ -1,0 +1,2355 @@
+{
+    "profileType":  "EXCEL_SCHEMA_PROFILE",
+    "version":  "HTMV2_v20261125_f9798838",
+    "label":  "HTMV2",
+    "generatedAt":  "2026-11-25T17:00:35+07:00",
+    "elapsedMs":  844,
+    "sourceFile":  {
+                       "name":  "Spare H2.xlsx",
+                       "relativePath":  "03_EXCEL_DATA\\1. File vật tư lưu trữ\\Spare H2.xlsx",
+                       "bytes":  2224607,
+                       "uncompressedXmlBytes":  13888671,
+                       "lastWriteTime":  "2026-11-23 15:38:50",
+                       "sha256":  "F979883844C43BC3F0DF91AE97D6BAB0353C425D2F7DD3C14E6D077405443089"
+                   },
+    "immutabilityCheck":  {
+                              "sha256Before":  "F979883844C43BC3F0DF91AE97D6BAB0353C425D2F7DD3C14E6D077405443089",
+                              "sha256After":  "F979883844C43BC3F0DF91AE97D6BAB0353C425D2F7DD3C14E6D077405443089",
+                              "bytesBefore":  2224607,
+                              "bytesAfter":  2224607,
+                              "unchanged":  true
+                          },
+    "workbookProperties":  {
+                               "dateSystem":  "1900",
+                               "totalSheets":  1,
+                               "visibleSheets":  1,
+                               "hiddenSheets":  0,
+                               "veryHiddenSheets":  0,
+                               "sharedStringsCount":  17604,
+                               "sharedStringsDeclaredUnique":  17604,
+                               "stylesCellXfsCount":  240,
+                               "definedNamesCount":  1,
+                               "definedNamesSample":  [
+                                                          {
+                                                              "name":  "_xlnm._FilterDatabase",
+                                                              "localSheetId":  "0",
+                                                              "hidden":  true,
+                                                              "formula":  "Tổng!$A$6:$AJ$6597"
+                                                          }
+                                                      ],
+                               "tablesCount":  0,
+                               "tables":  [
+
+                                          ],
+                               "pivotTablesCount":  0,
+                               "commentsPartsCount":  1,
+                               "drawingsPartsCount":  0,
+                               "hasVbaMacro":  false,
+                               "hasCalcChain":  true,
+                               "externalLinksCount":  3,
+                               "externalLinks":  [
+                                                     {
+                                                         "path":  "xl/externalLinks/externalLink1.xml",
+                                                         "target":  "https://htmvvn-my.sharepoint.com/personal/hangnt1_htmv_vn/Documents/4.%20QUẢN%20LÝ%20VẬT%20TƯ/1.%20Thẻ%20kho/HTMV2/1.THẺ%20KHO%20TỔNG%20ME%20HTMV2-THÁNG%2011.2026.xlsx"
+                                                     },
+                                                     {
+                                                         "path":  "xl/externalLinks/externalLink2.xml",
+                                                         "target":  "https://htmvvn-my.sharepoint.com/personal/hangnt1_htmv_vn/Documents/4.%20QUẢN%20LÝ%20VẬT%20TƯ/1.%20Thẻ%20kho/HTMV1/1.THẺ%20KHO%20TỔNG%20T11.2026-HTMV1.xlsx"
+                                                     },
+                                                     {
+                                                         "path":  "xl/externalLinks/externalLink3.xml",
+                                                         "target":  "file:///\\\\BD9DC7F3\\10.%2002MEYCMH0526-HTMV2%20(T4L2).xlsx"
+                                                     }
+                                                 ]
+                           },
+    "structureFingerprintSha256":  "7aebedf00dab6dba44d25700379cc5f400efd1aacd70dc8225bf7e259b1beefe",
+    "sheets":  [
+                   {
+                       "index":  1,
+                       "name":  "Tổng",
+                       "sheetId":  "1",
+                       "state":  "visible",
+                       "targetPath":  "xl/worksheets/sheet1.xml",
+                       "uncompressedXmlBytes":  8473458,
+                       "dimension":  "A1:BJ6723",
+                       "rowElementsCount":  6723,
+                       "nonEmptyRowCount":  6597,
+                       "firstNonEmptyRow":  1,
+                       "lastNonEmptyRow":  6597,
+                       "minColIndex":  1,
+                       "maxColIndex":  36,
+                       "maxColLetter":  "AJ",
+                       "activeColumnCount":  36,
+                       "mergeCellsCount":  28,
+                       "mergeCellsInTop15Rows":  [
+                                                     "M5:M6",
+                                                     "Z5:Z6",
+                                                     "AA5:AA6",
+                                                     "AB5:AC5",
+                                                     "AJ5:AJ6",
+                                                     "AI5:AI6",
+                                                     "AH5:AH6",
+                                                     "AG5:AG6",
+                                                     "AF5:AF6",
+                                                     "AD5:AD6",
+                                                     "E5:E6",
+                                                     "D5:D6",
+                                                     "C5:C6",
+                                                     "B5:B6",
+                                                     "A5:A6",
+                                                     "L5:L6",
+                                                     "G5:K5",
+                                                     "N5:S5",
+                                                     "T5:U5",
+                                                     "F5:F6",
+                                                     "Y5:Y6",
+                                                     "X5:X6",
+                                                     "W5:W6",
+                                                     "V5:V6",
+                                                     "A1:B3",
+                                                     "C1:W3",
+                                                     "AF1:AF3",
+                                                     "AG3:AJ3"
+                                                 ],
+                       "freezePane":  {
+                                          "xSplit":  "5",
+                                          "ySplit":  "6",
+                                          "topLeftCell":  "F7",
+                                          "state":  "frozen"
+                                      },
+                       "autoFilter":  "A6:AJ6597",
+                       "dataValidationsCount":  0,
+                       "dataValidationsSample":  [
+
+                                                 ],
+                       "conditionalFormattingCount":  5,
+                       "conditionalFormattingSample":  [
+                                                           "B2595",
+                                                           "B6505:B6553 B6448:B6503",
+                                                           "B6598:B6723",
+                                                           "B6724:B1048576 B1525:B2594 B2596:B6447 B6504 B6554:B6597 B7:B1523 B1:B5",
+                                                           "D1724"
+                                                       ],
+                       "tablePartCount":  0,
+                       "hyperlinkCount":  1,
+                       "topRowsPreview":  [
+                                              {
+                                                  "row":  1,
+                                                  "cells":  {
+                                                                "A":  {
+                                                                          "v":  "CÔNG TY CP SX Ô TÔ HYUNDAI THÀNH CÔNG VIỆT NAM",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      },
+                                                                "C":  {
+                                                                          "v":  "BẢNG VẬT TƯ DỰ PHÒNG SỬA CHỮA THIẾT BỊ HTMV2 CẬP NHẬT: 05-11...",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      },
+                                                                "X":  {
+                                                                          "v":  "Mã số:",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      },
+                                                                "AF":  {
+                                                                           "v":  "số âm nhỏ hơn min số dương lớn hơn min",
+                                                                           "t":  "string_shared",
+                                                                           "f":  ""
+                                                                       }
+                                                            }
+                                              },
+                                              {
+                                                  "row":  2,
+                                                  "cells":  {
+                                                                "X":  {
+                                                                          "v":  "Lần ban hành: Lần 03",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      }
+                                                            }
+                                              },
+                                              {
+                                                  "row":  3,
+                                                  "cells":  {
+                                                                "X":  {
+                                                                          "v":  "Ngày ban hành: 22/4/2018",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      },
+                                                                "AG":  {
+                                                                           "v":  "trích xuất ĐH",
+                                                                           "t":  "string_shared",
+                                                                           "f":  ""
+                                                                       }
+                                                            }
+                                              },
+                                              {
+                                                  "row":  4,
+                                                  "cells":  {
+                                                                "B":  {
+                                                                          "v":  "1",
+                                                                          "t":  "number",
+                                                                          "f":  ""
+                                                                      },
+                                                                "C":  {
+                                                                          "v":  "6",
+                                                                          "t":  "number",
+                                                                          "f":  ""
+                                                                      },
+                                                                "D":  {
+                                                                          "v":  "7",
+                                                                          "t":  "number",
+                                                                          "f":  ""
+                                                                      },
+                                                                "E":  {
+                                                                          "v":  "8",
+                                                                          "t":  "number",
+                                                                          "f":  ""
+                                                                      },
+                                                                "F":  {
+                                                                          "v":  "9",
+                                                                          "t":  "number",
+                                                                          "f":  ""
+                                                                      },
+                                                                "G":  {
+                                                                          "v":  "10",
+                                                                          "t":  "number",
+                                                                          "f":  ""
+                                                                      },
+                                                                "H":  {
+                                                                          "v":  "11",
+                                                                          "t":  "number",
+                                                                          "f":  ""
+                                                                      },
+                                                                "I":  {
+                                                                          "v":  "12",
+                                                                          "t":  "number",
+                                                                          "f":  ""
+                                                                      },
+                                                                "J":  {
+                                                                          "v":  "13",
+                                                                          "t":  "number",
+                                                                          "f":  ""
+                                                                      },
+                                                                "K":  {
+                                                                          "v":  "14",
+                                                                          "t":  "number",
+                                                                          "f":  ""
+                                                                      },
+                                                                "L":  {
+                                                                          "v":  "15",
+                                                                          "t":  "number",
+                                                                          "f":  ""
+                                                                      },
+                                                                "M":  {
+                                                                          "v":  "36",
+                                                                          "t":  "number",
+                                                                          "f":  ""
+                                                                      },
+                                                                "N":  {
+                                                                          "v":  "16",
+                                                                          "t":  "number",
+                                                                          "f":  ""
+                                                                      },
+                                                                "O":  {
+                                                                          "v":  "17",
+                                                                          "t":  "number",
+                                                                          "f":  ""
+                                                                      },
+                                                                "P":  {
+                                                                          "v":  "18",
+                                                                          "t":  "number",
+                                                                          "f":  ""
+                                                                      },
+                                                                "Q":  {
+                                                                          "v":  "19",
+                                                                          "t":  "number",
+                                                                          "f":  ""
+                                                                      },
+                                                                "R":  {
+                                                                          "v":  "20",
+                                                                          "t":  "number",
+                                                                          "f":  ""
+                                                                      },
+                                                                "S":  {
+                                                                          "v":  "21",
+                                                                          "t":  "number",
+                                                                          "f":  ""
+                                                                      },
+                                                                "T":  {
+                                                                          "v":  "25",
+                                                                          "t":  "number",
+                                                                          "f":  ""
+                                                                      },
+                                                                "V":  {
+                                                                          "v":  "26",
+                                                                          "t":  "number",
+                                                                          "f":  ""
+                                                                      },
+                                                                "W":  {
+                                                                          "v":  "27",
+                                                                          "t":  "number",
+                                                                          "f":  ""
+                                                                      },
+                                                                "X":  {
+                                                                          "v":  "28",
+                                                                          "t":  "number",
+                                                                          "f":  ""
+                                                                      },
+                                                                "Y":  {
+                                                                          "v":  "29",
+                                                                          "t":  "number",
+                                                                          "f":  ""
+                                                                      },
+                                                                "Z":  {
+                                                                          "v":  "32",
+                                                                          "t":  "number",
+                                                                          "f":  ""
+                                                                      },
+                                                                "AA":  {
+                                                                           "v":  "33",
+                                                                           "t":  "number",
+                                                                           "f":  ""
+                                                                       },
+                                                                "AB":  {
+                                                                           "v":  "34",
+                                                                           "t":  "number",
+                                                                           "f":  ""
+                                                                       },
+                                                                "AC":  {
+                                                                           "v":  "35",
+                                                                           "t":  "number",
+                                                                           "f":  ""
+                                                                       },
+                                                                "AD":  {
+                                                                           "v":  "44",
+                                                                           "t":  "number",
+                                                                           "f":  ""
+                                                                       },
+                                                                "AE":  {
+                                                                           "v":  "47",
+                                                                           "t":  "number",
+                                                                           "f":  ""
+                                                                       },
+                                                                "AF":  {
+                                                                           "v":  "49",
+                                                                           "t":  "number",
+                                                                           "f":  ""
+                                                                       },
+                                                                "AG":  {
+                                                                           "v":  "51",
+                                                                           "t":  "number",
+                                                                           "f":  ""
+                                                                       },
+                                                                "AH":  {
+                                                                           "v":  "52",
+                                                                           "t":  "number",
+                                                                           "f":  ""
+                                                                       },
+                                                                "AI":  {
+                                                                           "v":  "53",
+                                                                           "t":  "number",
+                                                                           "f":  ""
+                                                                       },
+                                                                "AJ":  {
+                                                                           "v":  "54",
+                                                                           "t":  "number",
+                                                                           "f":  ""
+                                                                       }
+                                                            }
+                                              },
+                                              {
+                                                  "row":  5,
+                                                  "cells":  {
+                                                                "A":  {
+                                                                          "v":  "STT",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      },
+                                                                "B":  {
+                                                                          "v":  "Mã vật tư",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      },
+                                                                "C":  {
+                                                                          "v":  "Tên vật tư",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      },
+                                                                "D":  {
+                                                                          "v":  "Đặc điểm kỹ thuật",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      },
+                                                                "E":  {
+                                                                          "v":  "Nhà SX",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      },
+                                                                "F":  {
+                                                                          "v":  "Tổng thiết bị sử dụng",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      },
+                                                                "G":  {
+                                                                          "v":  "Thiết bị sử dụng các xưởng",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      },
+                                                                "L":  {
+                                                                          "v":  "Xưởng",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      },
+                                                                "M":  {
+                                                                          "v":  "Unit Đơn vị",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      },
+                                                                "N":  {
+                                                                          "v":  "Actual quantity used SL thực tế",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      },
+                                                                "T":  {
+                                                                          "v":  "Sử dụng SC",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      },
+                                                                "V":  {
+                                                                          "v":  "Chi phí (Đơn giá)",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      },
+                                                                "W":  {
+                                                                          "v":  "Thành tiền",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      },
+                                                                "X":  {
+                                                                          "v":  "Thời gian đáp ứng (ngày)",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      },
+                                                                "Y":  {
+                                                                          "v":  "Mức độ ưu tiên của VT",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      },
+                                                                "Z":  {
+                                                                          "v":  "Min",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      },
+                                                                "AA":  {
+                                                                           "v":  "Max",
+                                                                           "t":  "string_shared",
+                                                                           "f":  ""
+                                                                       },
+                                                                "AB":  {
+                                                                           "v":  "Tồn kho",
+                                                                           "t":  "string_shared",
+                                                                           "f":  ""
+                                                                       },
+                                                                "AD":  {
+                                                                           "v":  "Note Ghi chú",
+                                                                           "t":  "string_shared",
+                                                                           "f":  ""
+                                                                       },
+                                                                "AE":  {
+                                                                           "v":  "Auto min max duyệt chạy",
+                                                                           "t":  "string_shared",
+                                                                           "f":  ""
+                                                                       },
+                                                                "AF":  {
+                                                                           "v":  "Tồn \u003c min",
+                                                                           "t":  "string_shared",
+                                                                           "f":  ""
+                                                                       },
+                                                                "AG":  {
+                                                                           "v":  "SL cần đặt",
+                                                                           "t":  "string_shared",
+                                                                           "f":  ""
+                                                                       },
+                                                                "AH":  {
+                                                                           "v":  "Mục đích sử dụng",
+                                                                           "t":  "string_shared",
+                                                                           "f":  ""
+                                                                       },
+                                                                "AI":  {
+                                                                           "v":  "Người đặt",
+                                                                           "t":  "string_shared",
+                                                                           "f":  ""
+                                                                       },
+                                                                "AJ":  {
+                                                                           "v":  "Xưởng",
+                                                                           "t":  "string_shared",
+                                                                           "f":  ""
+                                                                       }
+                                                            }
+                                              },
+                                              {
+                                                  "row":  6,
+                                                  "cells":  {
+                                                                "G":  {
+                                                                          "v":  "BS",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      },
+                                                                "H":  {
+                                                                          "v":  "PS",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      },
+                                                                "I":  {
+                                                                          "v":  "ASS",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      },
+                                                                "J":  {
+                                                                          "v":  "QC",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      },
+                                                                "K":  {
+                                                                          "v":  "ME",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      },
+                                                                "N":  {
+                                                                          "v":  "BS",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      },
+                                                                "O":  {
+                                                                          "v":  "PS",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      },
+                                                                "P":  {
+                                                                          "v":  "ASS",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      },
+                                                                "Q":  {
+                                                                          "v":  "QC",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      },
+                                                                "R":  {
+                                                                          "v":  "ME",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      },
+                                                                "S":  {
+                                                                          "v":  "Tổng",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      },
+                                                                "T":  {
+                                                                          "v":  "2025",
+                                                                          "t":  "number",
+                                                                          "f":  ""
+                                                                      },
+                                                                "U":  {
+                                                                          "v":  "2026",
+                                                                          "t":  "number",
+                                                                          "f":  ""
+                                                                      },
+                                                                "AB":  {
+                                                                           "v":  "H1",
+                                                                           "t":  "string_shared",
+                                                                           "f":  ""
+                                                                       },
+                                                                "AC":  {
+                                                                           "v":  "H2",
+                                                                           "t":  "string_shared",
+                                                                           "f":  ""
+                                                                       }
+                                                            }
+                                              },
+                                              {
+                                                  "row":  7,
+                                                  "cells":  {
+                                                                "A":  {
+                                                                          "v":  "4645",
+                                                                          "t":  "number",
+                                                                          "f":  ""
+                                                                      },
+                                                                "B":  {
+                                                                          "v":  "01-01-2634",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      },
+                                                                "C":  {
+                                                                          "v":  "Ắc quy/ Battery",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      },
+                                                                "D":  {
+                                                                          "v":  "Mã: J305P-AC Hãng Trojan",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      },
+                                                                "F":  {
+                                                                          "v":  "xe giáo nâng",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      },
+                                                                "L":  {
+                                                                          "v":  "ME",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      },
+                                                                "M":  {
+                                                                          "v":  "Chiếc/ Pcs",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      },
+                                                                "R":  {
+                                                                          "v":  "4",
+                                                                          "t":  "number",
+                                                                          "f":  ""
+                                                                      },
+                                                                "S":  {
+                                                                          "v":  "4",
+                                                                          "t":  "number",
+                                                                          "f":  "SUM(N7:R7)"
+                                                                      },
+                                                                "T":  {
+                                                                          "v":  "0",
+                                                                          "t":  "number",
+                                                                          "f":  ""
+                                                                      },
+                                                                "X":  {
+                                                                          "v":  "0",
+                                                                          "t":  "number",
+                                                                          "f":  ""
+                                                                      },
+                                                                "Y":  {
+                                                                          "v":  "2",
+                                                                          "t":  "number",
+                                                                          "f":  ""
+                                                                      },
+                                                                "AB":  {
+                                                                           "v":  "0",
+                                                                           "t":  "number",
+                                                                           "f":  "IFERROR(VLOOKUP(B7,\u0027[1]Tồn kho tháng 11.2026\u0027!B$5:L$4184,11,..."
+                                                                       },
+                                                                "AC":  {
+                                                                           "v":  "0",
+                                                                           "t":  "number",
+                                                                           "f":  "IFERROR(VLOOKUP(B7,\u0027[2]Tồn kho T11\u0027!B$6:I$5522,8,0),0)"
+                                                                       }
+                                                            }
+                                              },
+                                              {
+                                                  "row":  8,
+                                                  "cells":  {
+                                                                "A":  {
+                                                                          "v":  "5176",
+                                                                          "t":  "number",
+                                                                          "f":  ""
+                                                                      },
+                                                                "B":  {
+                                                                          "v":  "05-03-162",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      },
+                                                                "C":  {
+                                                                          "v":  "Ắc quy/ Battery",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      },
+                                                                "D":  {
+                                                                          "v":  "L-125 6V 240Ah  Xuất xứ Hàn Quốc",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      },
+                                                                "F":  {
+                                                                          "v":  "02 máy lau sàn E65",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      },
+                                                                "L":  {
+                                                                          "v":  "ME",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      },
+                                                                "M":  {
+                                                                          "v":  "Chiếc/ Pcs",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      },
+                                                                "R":  {
+                                                                          "v":  "12",
+                                                                          "t":  "number",
+                                                                          "f":  ""
+                                                                      },
+                                                                "S":  {
+                                                                          "v":  "12",
+                                                                          "t":  "number",
+                                                                          "f":  ""
+                                                                      },
+                                                                "T":  {
+                                                                          "v":  "8",
+                                                                          "t":  "number",
+                                                                          "f":  ""
+                                                                      },
+                                                                "V":  {
+                                                                          "v":  "4880000",
+                                                                          "t":  "number",
+                                                                          "f":  ""
+                                                                      },
+                                                                "X":  {
+                                                                          "v":  "0",
+                                                                          "t":  "number",
+                                                                          "f":  ""
+                                                                      },
+                                                                "Y":  {
+                                                                          "v":  "2",
+                                                                          "t":  "number",
+                                                                          "f":  ""
+                                                                      },
+                                                                "AB":  {
+                                                                           "v":  "0",
+                                                                           "t":  "number",
+                                                                           "f":  "IFERROR(VLOOKUP(B8,\u0027[1]Tồn kho tháng 11.2026\u0027!B$5:L$4184,11,..."
+                                                                       },
+                                                                "AC":  {
+                                                                           "v":  "0",
+                                                                           "t":  "number",
+                                                                           "f":  "IFERROR(VLOOKUP(B8,\u0027[2]Tồn kho T11\u0027!B$6:I$5522,8,0),0)"
+                                                                       }
+                                                            }
+                                              },
+                                              {
+                                                  "row":  9,
+                                                  "cells":  {
+                                                                "A":  {
+                                                                          "v":  "4484",
+                                                                          "t":  "number",
+                                                                          "f":  ""
+                                                                      },
+                                                                "B":  {
+                                                                          "v":  "05-03-006",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      },
+                                                                "C":  {
+                                                                          "v":  "Ắc quy đèn chiếu sáng sự cố",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      },
+                                                                "D":  {
+                                                                          "v":  "Kentom KT750",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      },
+                                                                "F":  {
+                                                                          "v":  "đèn dẫn hướng lối thoát hiểm ",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      },
+                                                                "K":  {
+                                                                          "v":  "đèn dẫn hướng lối thoát hiểm ",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      },
+                                                                "L":  {
+                                                                          "v":  "ME",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      },
+                                                                "M":  {
+                                                                          "v":  "Chiếc/ Pcs",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      },
+                                                                "R":  {
+                                                                          "v":  "80",
+                                                                          "t":  "number",
+                                                                          "f":  ""
+                                                                      },
+                                                                "S":  {
+                                                                          "v":  "80",
+                                                                          "t":  "number",
+                                                                          "f":  ""
+                                                                      },
+                                                                "T":  {
+                                                                          "v":  "0",
+                                                                          "t":  "number",
+                                                                          "f":  ""
+                                                                      },
+                                                                "X":  {
+                                                                          "v":  "0",
+                                                                          "t":  "number",
+                                                                          "f":  ""
+                                                                      },
+                                                                "Y":  {
+                                                                          "v":  "2",
+                                                                          "t":  "number",
+                                                                          "f":  ""
+                                                                      },
+                                                                "AB":  {
+                                                                           "v":  "0",
+                                                                           "t":  "number",
+                                                                           "f":  "IFERROR(VLOOKUP(B9,\u0027[1]Tồn kho tháng 11.2026\u0027!B$5:L$4184,11,..."
+                                                                       },
+                                                                "AC":  {
+                                                                           "v":  "5",
+                                                                           "t":  "number",
+                                                                           "f":  "IFERROR(VLOOKUP(B9,\u0027[2]Tồn kho T11\u0027!B$6:I$5522,8,0),0)"
+                                                                       }
+                                                            }
+                                              },
+                                              {
+                                                  "row":  10,
+                                                  "cells":  {
+                                                                "A":  {
+                                                                          "v":  "4952",
+                                                                          "t":  "number",
+                                                                          "f":  ""
+                                                                      },
+                                                                "B":  {
+                                                                          "v":  "05-03-127",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      },
+                                                                "C":  {
+                                                                          "v":  "Ắc quy/ Battery",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      },
+                                                                "D":  {
+                                                                          "v":  "Globe WP7.5-12, 12V/7.5Ah Hãng Globe",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      },
+                                                                "F":  {
+                                                                          "v":  "UPS tủ vận hành robot UBS Hệ thống báo cháy; UPS buồng phun,...",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      },
+                                                                "H":  {
+                                                                          "v":  " UPS tủ vận hành robot UBS ",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      },
+                                                                "L":  {
+                                                                          "v":  "ASS, PS, ME",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      },
+                                                                "M":  {
+                                                                          "v":  "Chiếc/ Pcs",
+                                                                          "t":  "string_shared",
+                                                                          "f":  ""
+                                                                      },
+                                                                "O":  {
+                                                                          "v":  "2",
+                                                                          "t":  "number",
+                                                                          "f":  ""
+                                                                      },
+                                                                "P":  {
+                                                                          "v":  "4",
+                                                                          "t":  "number",
+                                                                          "f":  ""
+                                                                      },
+                                                                "R":  {
+                                                                          "v":  "42",
+                                                                          "t":  "number",
+                                                                          "f":  ""
+                                                                      },
+                                                                "S":  {
+                                                                          "v":  "48",
+                                                                          "t":  "number",
+                                                                          "f":  ""
+                                                                      },
+                                                                "T":  {
+                                                                          "v":  "25",
+                                                                          "t":  "number",
+                                                                          "f":  ""
+                                                                      },
+                                                                "X":  {
+                                                                          "v":  "2",
+                                                                          "t":  "number",
+                                                                          "f":  ""
+                                                                      },
+                                                                "Y":  {
+                                                                          "v":  "2",
+                                                                          "t":  "number",
+                                                                          "f":  ""
+                                                                      },
+                                                                "Z":  {
+                                                                          "v":  "4",
+                                                                          "t":  "number",
+                                                                          "f":  ""
+                                                                      },
+                                                                "AA":  {
+                                                                           "v":  "4",
+                                                                           "t":  "number",
+                                                                           "f":  ""
+                                                                       },
+                                                                "AB":  {
+                                                                           "v":  "0",
+                                                                           "t":  "number",
+                                                                           "f":  "IFERROR(VLOOKUP(B10,\u0027[1]Tồn kho tháng 11.2026\u0027!B$5:L$4184,11..."
+                                                                       },
+                                                                "AC":  {
+                                                                           "v":  "2",
+                                                                           "t":  "number",
+                                                                           "f":  "IFERROR(VLOOKUP(B10,\u0027[2]Tồn kho T11\u0027!B$6:I$5522,8,0),0)"
+                                                                       }
+                                                            }
+                                              }
+                                          ],
+                       "columns":  [
+                                       {
+                                           "colIndex":  1,
+                                           "colLetter":  "A",
+                                           "headerRows1To10":  [
+                                                                   "R1: CÔNG TY CP SX Ô TÔ HYUNDAI THÀNH CÔNG VIỆT NAM",
+                                                                   "R5: STT",
+                                                                   "R7: 4645",
+                                                                   "R8: 5176",
+                                                                   "R9: 4484"
+                                                               ],
+                                           "nonEmptyCount":  6593,
+                                           "dominantType":  "number",
+                                           "typeBreakdown":  {
+                                                                 "string_shared":  2,
+                                                                 "number":  6591
+                                                             },
+                                           "formulaCount":  0,
+                                           "zeroHardcodedCount":  0,
+                                           "zeroFormulaCount":  0,
+                                           "emptyFormulaCount":  0,
+                                           "leadingZeroTextCount":  0,
+                                           "leadingZeroFormattedNumCount":  0,
+                                           "trimSpaceCount":  0,
+                                           "distinctValues":  6593,
+                                           "duplicateDistinctKeys":  0,
+                                           "topFormats":  [
+                                                              "General (6593)"
+                                                          ],
+                                           "errorCounts":  {
+
+                                                           },
+                                           "sampleValues":  [
+                                                                "STT",
+                                                                "4645",
+                                                                "5176",
+                                                                "4484",
+                                                                "4952",
+                                                                "5654"
+                                                            ],
+                                           "wmsScopeStatus":  "PENDING"
+                                       },
+                                       {
+                                           "colIndex":  2,
+                                           "colLetter":  "B",
+                                           "headerRows1To10":  [
+                                                                   "R4: 1",
+                                                                   "R5: Mã vật tư",
+                                                                   "R7: 01-01-2634",
+                                                                   "R8: 05-03-162",
+                                                                   "R9: 05-03-006"
+                                                               ],
+                                           "nonEmptyCount":  6592,
+                                           "dominantType":  "string_shared",
+                                           "typeBreakdown":  {
+                                                                 "number":  1,
+                                                                 "string_shared":  6591
+                                                             },
+                                           "formulaCount":  0,
+                                           "zeroHardcodedCount":  0,
+                                           "zeroFormulaCount":  0,
+                                           "emptyFormulaCount":  0,
+                                           "leadingZeroTextCount":  3934,
+                                           "leadingZeroFormattedNumCount":  0,
+                                           "trimSpaceCount":  6,
+                                           "distinctValues":  3928,
+                                           "duplicateDistinctKeys":  54,
+                                           "topFormats":  [
+                                                              "General (6591)",
+                                                              "@ (1)"
+                                                          ],
+                                           "errorCounts":  {
+
+                                                           },
+                                           "sampleValues":  [
+                                                                "1",
+                                                                "Mã vật tư",
+                                                                "01-01-2634",
+                                                                "05-03-162",
+                                                                "05-03-006",
+                                                                "05-03-127"
+                                                            ],
+                                           "wmsScopeStatus":  "PENDING"
+                                       },
+                                       {
+                                           "colIndex":  3,
+                                           "colLetter":  "C",
+                                           "headerRows1To10":  [
+                                                                   "R1: BẢNG VẬT TƯ DỰ PHÒNG SỬA CHỮA THIẾT BỊ HTMV2 CẬP NHẬT: 05-11...",
+                                                                   "R4: 6",
+                                                                   "R5: Tên vật tư",
+                                                                   "R7: Ắc quy/ Battery",
+                                                                   "R8: Ắc quy/ Battery"
+                                                               ],
+                                           "nonEmptyCount":  6594,
+                                           "dominantType":  "string_shared",
+                                           "typeBreakdown":  {
+                                                                 "string_shared":  6593,
+                                                                 "number":  1
+                                                             },
+                                           "formulaCount":  0,
+                                           "zeroHardcodedCount":  0,
+                                           "zeroFormulaCount":  0,
+                                           "emptyFormulaCount":  0,
+                                           "leadingZeroTextCount":  0,
+                                           "leadingZeroFormattedNumCount":  0,
+                                           "trimSpaceCount":  836,
+                                           "distinctValues":  3698,
+                                           "duplicateDistinctKeys":  707,
+                                           "topFormats":  [
+                                                              "General (6404)",
+                                                              "_(* #,##0_);_(* \\(#,##0\\);_(* \"-\"_);_(@_) (156)",
+                                                              "\"R\u0026B_\"@ (12)"
+                                                          ],
+                                           "errorCounts":  {
+
+                                                           },
+                                           "sampleValues":  [
+                                                                "6",
+                                                                "Tên vật tư",
+                                                                "Ắc quy/ Battery",
+                                                                "Ắc quy đèn chiếu sáng sự cố",
+                                                                "Adapter",
+                                                                "Adapter cho tủ điều hòa/Adapter for air conditioner"
+                                                            ],
+                                           "wmsScopeStatus":  "PENDING"
+                                       },
+                                       {
+                                           "colIndex":  4,
+                                           "colLetter":  "D",
+                                           "headerRows1To10":  [
+                                                                   "R4: 7",
+                                                                   "R5: Đặc điểm kỹ thuật",
+                                                                   "R7: Mã: J305P-AC Hãng Trojan",
+                                                                   "R8: L-125 6V 240Ah  Xuất xứ Hàn Quốc",
+                                                                   "R9: Kentom KT750"
+                                                               ],
+                                           "nonEmptyCount":  6592,
+                                           "dominantType":  "string_shared",
+                                           "typeBreakdown":  {
+                                                                 "number":  18,
+                                                                 "string_shared":  6574
+                                                             },
+                                           "formulaCount":  0,
+                                           "zeroHardcodedCount":  0,
+                                           "zeroFormulaCount":  0,
+                                           "emptyFormulaCount":  0,
+                                           "leadingZeroTextCount":  2,
+                                           "leadingZeroFormattedNumCount":  0,
+                                           "trimSpaceCount":  238,
+                                           "distinctValues":  6097,
+                                           "duplicateDistinctKeys":  115,
+                                           "topFormats":  [
+                                                              "General (6256)",
+                                                              "@ (218)",
+                                                              "BUILTIN_1 (94)"
+                                                          ],
+                                           "errorCounts":  {
+
+                                                           },
+                                           "sampleValues":  [
+                                                                "7",
+                                                                "Đặc điểm kỹ thuật",
+                                                                "Mã: J305P-AC Hãng Trojan",
+                                                                "L-125 6V 240Ah  Xuất xứ Hàn Quốc",
+                                                                "Kentom KT750",
+                                                                "Globe WP7.5-12, 12V/7.5Ah Hãng Globe"
+                                                            ],
+                                           "wmsScopeStatus":  "PENDING"
+                                       },
+                                       {
+                                           "colIndex":  5,
+                                           "colLetter":  "E",
+                                           "headerRows1To10":  [
+                                                                   "R4: 8",
+                                                                   "R5: Nhà SX"
+                                                               ],
+                                           "nonEmptyCount":  2870,
+                                           "dominantType":  "string_shared",
+                                           "typeBreakdown":  {
+                                                                 "number":  1,
+                                                                 "string_shared":  2704,
+                                                                 "blank_string":  159,
+                                                                 "whitespace_only":  6
+                                                             },
+                                           "formulaCount":  0,
+                                           "zeroHardcodedCount":  0,
+                                           "zeroFormulaCount":  0,
+                                           "emptyFormulaCount":  0,
+                                           "leadingZeroTextCount":  0,
+                                           "leadingZeroFormattedNumCount":  0,
+                                           "trimSpaceCount":  43,
+                                           "distinctValues":  496,
+                                           "duplicateDistinctKeys":  222,
+                                           "topFormats":  [
+                                                              "General (2557)",
+                                                              "_(* #,##0_);_(* \\(#,##0\\);_(* \"-\"_);_(@_) (211)",
+                                                              "@ (76)"
+                                                          ],
+                                           "errorCounts":  {
+
+                                                           },
+                                           "sampleValues":  [
+                                                                "8",
+                                                                "Nhà SX",
+                                                                "Obara",
+                                                                "OBARA",
+                                                                "Texa",
+                                                                "Graco"
+                                                            ],
+                                           "wmsScopeStatus":  "PENDING"
+                                       },
+                                       {
+                                           "colIndex":  6,
+                                           "colLetter":  "F",
+                                           "headerRows1To10":  [
+                                                                   "R4: 9",
+                                                                   "R5: Tổng thiết bị sử dụng",
+                                                                   "R7: xe giáo nâng",
+                                                                   "R8: 02 máy lau sàn E65",
+                                                                   "R9: đèn dẫn hướng lối thoát hiểm "
+                                                               ],
+                                           "nonEmptyCount":  6505,
+                                           "dominantType":  "string_shared",
+                                           "typeBreakdown":  {
+                                                                 "number":  1,
+                                                                 "string_shared":  6500,
+                                                                 "blank_string":  2,
+                                                                 "error":  2
+                                                             },
+                                           "formulaCount":  0,
+                                           "zeroHardcodedCount":  0,
+                                           "zeroFormulaCount":  0,
+                                           "emptyFormulaCount":  0,
+                                           "leadingZeroTextCount":  1,
+                                           "leadingZeroFormattedNumCount":  0,
+                                           "trimSpaceCount":  386,
+                                           "distinctValues":  2099,
+                                           "duplicateDistinctKeys":  638,
+                                           "topFormats":  [
+                                                              "General (6483)",
+                                                              "BUILTIN_3 (15)",
+                                                              "_(* #,##0_);_(* \\(#,##0\\);_(* \"-\"??_);_(@_) (7)"
+                                                          ],
+                                           "errorCounts":  {
+                                                               "#N/A":  2
+                                                           },
+                                           "sampleValues":  [
+                                                                "9",
+                                                                "Tổng thiết bị sử dụng",
+                                                                "xe giáo nâng",
+                                                                "02 máy lau sàn E65",
+                                                                "đèn dẫn hướng lối thoát hiểm ",
+                                                                "UPS tủ vận hành robot UBS Hệ thống báo cháy; UPS buồng phun,..."
+                                                            ],
+                                           "wmsScopeStatus":  "PENDING"
+                                       },
+                                       {
+                                           "colIndex":  7,
+                                           "colLetter":  "G",
+                                           "headerRows1To10":  [
+                                                                   "R4: 10",
+                                                                   "R5: Thiết bị sử dụng các xưởng",
+                                                                   "R6: BS"
+                                                               ],
+                                           "nonEmptyCount":  1010,
+                                           "dominantType":  "string_shared",
+                                           "typeBreakdown":  {
+                                                                 "number":  1,
+                                                                 "string_shared":  1001,
+                                                                 "error":  1,
+                                                                 "whitespace_only":  7
+                                                             },
+                                           "formulaCount":  0,
+                                           "zeroHardcodedCount":  0,
+                                           "zeroFormulaCount":  0,
+                                           "emptyFormulaCount":  0,
+                                           "leadingZeroTextCount":  0,
+                                           "leadingZeroFormattedNumCount":  0,
+                                           "trimSpaceCount":  24,
+                                           "distinctValues":  316,
+                                           "duplicateDistinctKeys":  113,
+                                           "topFormats":  [
+                                                              "General (995)",
+                                                              "BUILTIN_3 (15)"
+                                                          ],
+                                           "errorCounts":  {
+                                                               "#N/A":  1
+                                                           },
+                                           "sampleValues":  [
+                                                                "10",
+                                                                "Thiết bị sử dụng các xưởng",
+                                                                "BS",
+                                                                "SÚNG HÀN BẤM SÀN ĐẦU",
+                                                                "Súng hàn bấm sàn đầu,Trạm 307",
+                                                                "Súng hàn bấm sàn đầu"
+                                                            ],
+                                           "wmsScopeStatus":  "PENDING"
+                                       },
+                                       {
+                                           "colIndex":  8,
+                                           "colLetter":  "H",
+                                           "headerRows1To10":  [
+                                                                   "R4: 11",
+                                                                   "R6: PS",
+                                                                   "R10:  UPS tủ vận hành robot UBS "
+                                                               ],
+                                           "nonEmptyCount":  1807,
+                                           "dominantType":  "string_shared",
+                                           "typeBreakdown":  {
+                                                                 "number":  1,
+                                                                 "string_shared":  1799,
+                                                                 "error":  1,
+                                                                 "whitespace_only":  6
+                                                             },
+                                           "formulaCount":  0,
+                                           "zeroHardcodedCount":  0,
+                                           "zeroFormulaCount":  0,
+                                           "emptyFormulaCount":  0,
+                                           "leadingZeroTextCount":  0,
+                                           "leadingZeroFormattedNumCount":  0,
+                                           "trimSpaceCount":  144,
+                                           "distinctValues":  513,
+                                           "duplicateDistinctKeys":  164,
+                                           "topFormats":  [
+                                                              "General (1786)",
+                                                              "_(* #,##0_);_(* \\(#,##0\\);_(* \"-\"??_);_(@_) (21)"
+                                                          ],
+                                           "errorCounts":  {
+                                                               "#N/A":  1
+                                                           },
+                                           "sampleValues":  [
+                                                                "11",
+                                                                "PS",
+                                                                " UPS tủ vận hành robot UBS ",
+                                                                "HỆ THỐNG BẮN WAX",
+                                                                "TRAM FOAM",
+                                                                "tủ iFLA"
+                                                            ],
+                                           "wmsScopeStatus":  "PENDING"
+                                       },
+                                       {
+                                           "colIndex":  9,
+                                           "colLetter":  "I",
+                                           "headerRows1To10":  [
+                                                                   "R4: 12",
+                                                                   "R6: ASS"
+                                                               ],
+                                           "nonEmptyCount":  1217,
+                                           "dominantType":  "string_shared",
+                                           "typeBreakdown":  {
+                                                                 "number":  1,
+                                                                 "string_shared":  1209,
+                                                                 "whitespace_only":  7
+                                                             },
+                                           "formulaCount":  0,
+                                           "zeroHardcodedCount":  0,
+                                           "zeroFormulaCount":  0,
+                                           "emptyFormulaCount":  0,
+                                           "leadingZeroTextCount":  0,
+                                           "leadingZeroFormattedNumCount":  0,
+                                           "trimSpaceCount":  10,
+                                           "distinctValues":  187,
+                                           "duplicateDistinctKeys":  79,
+                                           "topFormats":  [
+                                                              "General (1217)"
+                                                          ],
+                                           "errorCounts":  {
+
+                                                           },
+                                           "sampleValues":  [
+                                                                "12",
+                                                                "ASS",
+                                                                "Dây chuyền Chassis(18) EMS (Hanger)(39) Dây chuyền bơm keo k...",
+                                                                "Dây chuyền Chassis",
+                                                                "EMS (Hanger)(13) Dây chuyền Chassis(17)",
+                                                                "Dây chuyền bơm keo kính-Final(10)"
+                                                            ],
+                                           "wmsScopeStatus":  "PENDING"
+                                       },
+                                       {
+                                           "colIndex":  10,
+                                           "colLetter":  "J",
+                                           "headerRows1To10":  [
+                                                                   "R4: 13",
+                                                                   "R6: QC"
+                                                               ],
+                                           "nonEmptyCount":  545,
+                                           "dominantType":  "string_shared",
+                                           "typeBreakdown":  {
+                                                                 "number":  1,
+                                                                 "string_shared":  537,
+                                                                 "whitespace_only":  7
+                                                             },
+                                           "formulaCount":  0,
+                                           "zeroHardcodedCount":  0,
+                                           "zeroFormulaCount":  0,
+                                           "emptyFormulaCount":  0,
+                                           "leadingZeroTextCount":  0,
+                                           "leadingZeroFormattedNumCount":  0,
+                                           "trimSpaceCount":  0,
+                                           "distinctValues":  33,
+                                           "duplicateDistinctKeys":  16,
+                                           "topFormats":  [
+                                                              "General (545)"
+                                                          ],
+                                           "errorCounts":  {
+
+                                                           },
+                                           "sampleValues":  [
+                                                                "13",
+                                                                "QC",
+                                                                "THIẾT BỊ KIỂM TRA KHÍ XẢ XĂNG (TEXA GASBOX Autopower)(1) THI...",
+                                                                "THIẾT BỊ KIỂM TRA ĐỘ CHỤM BÁNH XE \u0026 ÁNH SÁNG",
+                                                                "THIẾT BỊ KIỂM TRA ĐỘ CHỤM BÁNH XE \u0026 ÁNH SÁNG(13) THIẾT BỊ XÓ...",
+                                                                "THIẾT BỊ KIỂM TRA ĐỘ CHỤM BÁNH XE \u0026 ÁNH SÁNG(4) THIẾT BỊ KIỂ..."
+                                                            ],
+                                           "wmsScopeStatus":  "PENDING"
+                                       },
+                                       {
+                                           "colIndex":  11,
+                                           "colLetter":  "K",
+                                           "headerRows1To10":  [
+                                                                   "R4: 14",
+                                                                   "R6: ME",
+                                                                   "R9: đèn dẫn hướng lối thoát hiểm "
+                                                               ],
+                                           "nonEmptyCount":  448,
+                                           "dominantType":  "string_shared",
+                                           "typeBreakdown":  {
+                                                                 "number":  1,
+                                                                 "string_shared":  440,
+                                                                 "whitespace_only":  7
+                                                             },
+                                           "formulaCount":  0,
+                                           "zeroHardcodedCount":  0,
+                                           "zeroFormulaCount":  0,
+                                           "emptyFormulaCount":  0,
+                                           "leadingZeroTextCount":  0,
+                                           "leadingZeroFormattedNumCount":  0,
+                                           "trimSpaceCount":  5,
+                                           "distinctValues":  133,
+                                           "duplicateDistinctKeys":  54,
+                                           "topFormats":  [
+                                                              "General (448)"
+                                                          ],
+                                           "errorCounts":  {
+
+                                                           },
+                                           "sampleValues":  [
+                                                                "14",
+                                                                "ME",
+                                                                "đèn dẫn hướng lối thoát hiểm ",
+                                                                "Tủ điều khiển",
+                                                                "Tủ điều khiển sấy khí",
+                                                                "Bơm sản xuất(1) Bơm sản sinh hoạt(1)"
+                                                            ],
+                                           "wmsScopeStatus":  "PENDING"
+                                       },
+                                       {
+                                           "colIndex":  12,
+                                           "colLetter":  "L",
+                                           "headerRows1To10":  [
+                                                                   "R4: 15",
+                                                                   "R5: Xưởng",
+                                                                   "R7: ME",
+                                                                   "R8: ME",
+                                                                   "R9: ME"
+                                                               ],
+                                           "nonEmptyCount":  6563,
+                                           "dominantType":  "string_shared",
+                                           "typeBreakdown":  {
+                                                                 "number":  1,
+                                                                 "string_shared":  6562
+                                                             },
+                                           "formulaCount":  0,
+                                           "zeroHardcodedCount":  0,
+                                           "zeroFormulaCount":  0,
+                                           "emptyFormulaCount":  0,
+                                           "leadingZeroTextCount":  0,
+                                           "leadingZeroFormattedNumCount":  0,
+                                           "trimSpaceCount":  1,
+                                           "distinctValues":  110,
+                                           "duplicateDistinctKeys":  57,
+                                           "topFormats":  [
+                                                              "General (6563)"
+                                                          ],
+                                           "errorCounts":  {
+
+                                                           },
+                                           "sampleValues":  [
+                                                                "15",
+                                                                "Xưởng",
+                                                                "ME",
+                                                                "ASS, PS, ME",
+                                                                "BS",
+                                                                "QA"
+                                                            ],
+                                           "wmsScopeStatus":  "PENDING"
+                                       },
+                                       {
+                                           "colIndex":  13,
+                                           "colLetter":  "M",
+                                           "headerRows1To10":  [
+                                                                   "R4: 36",
+                                                                   "R5: Unit Đơn vị",
+                                                                   "R7: Chiếc/ Pcs",
+                                                                   "R8: Chiếc/ Pcs",
+                                                                   "R9: Chiếc/ Pcs"
+                                                               ],
+                                           "nonEmptyCount":  6320,
+                                           "dominantType":  "string_shared",
+                                           "typeBreakdown":  {
+                                                                 "number":  1,
+                                                                 "string_shared":  6319
+                                                             },
+                                           "formulaCount":  0,
+                                           "zeroHardcodedCount":  0,
+                                           "zeroFormulaCount":  0,
+                                           "emptyFormulaCount":  0,
+                                           "leadingZeroTextCount":  0,
+                                           "leadingZeroFormattedNumCount":  0,
+                                           "trimSpaceCount":  2,
+                                           "distinctValues":  46,
+                                           "duplicateDistinctKeys":  32,
+                                           "topFormats":  [
+                                                              "General (6320)"
+                                                          ],
+                                           "errorCounts":  {
+
+                                                           },
+                                           "sampleValues":  [
+                                                                "36",
+                                                                "Unit Đơn vị",
+                                                                "Chiếc/ Pcs",
+                                                                "Bộ/ Set",
+                                                                "Tấm/ Plate",
+                                                                "Cuộn/ Roll"
+                                                            ],
+                                           "wmsScopeStatus":  "PENDING"
+                                       },
+                                       {
+                                           "colIndex":  14,
+                                           "colLetter":  "N",
+                                           "headerRows1To10":  [
+                                                                   "R4: 16",
+                                                                   "R5: Actual quantity used SL thực tế",
+                                                                   "R6: BS"
+                                                               ],
+                                           "nonEmptyCount":  1138,
+                                           "dominantType":  "number",
+                                           "typeBreakdown":  {
+                                                                 "number":  1136,
+                                                                 "string_shared":  2
+                                                             },
+                                           "formulaCount":  0,
+                                           "zeroHardcodedCount":  1,
+                                           "zeroFormulaCount":  0,
+                                           "emptyFormulaCount":  0,
+                                           "leadingZeroTextCount":  0,
+                                           "leadingZeroFormattedNumCount":  0,
+                                           "trimSpaceCount":  0,
+                                           "distinctValues":  96,
+                                           "duplicateDistinctKeys":  54,
+                                           "topFormats":  [
+                                                              "General (1138)"
+                                                          ],
+                                           "errorCounts":  {
+
+                                                           },
+                                           "sampleValues":  [
+                                                                "16",
+                                                                "Actual quantity used SL thực tế",
+                                                                "BS",
+                                                                "9",
+                                                                "11",
+                                                                "5"
+                                                            ],
+                                           "wmsScopeStatus":  "PENDING"
+                                       },
+                                       {
+                                           "colIndex":  15,
+                                           "colLetter":  "O",
+                                           "headerRows1To10":  [
+                                                                   "R4: 17",
+                                                                   "R6: PS",
+                                                                   "R10: 2"
+                                                               ],
+                                           "nonEmptyCount":  2275,
+                                           "dominantType":  "number",
+                                           "typeBreakdown":  {
+                                                                 "number":  2273,
+                                                                 "string_shared":  2
+                                                             },
+                                           "formulaCount":  2,
+                                           "zeroHardcodedCount":  7,
+                                           "zeroFormulaCount":  0,
+                                           "emptyFormulaCount":  0,
+                                           "leadingZeroTextCount":  0,
+                                           "leadingZeroFormattedNumCount":  0,
+                                           "trimSpaceCount":  0,
+                                           "distinctValues":  124,
+                                           "duplicateDistinctKeys":  75,
+                                           "topFormats":  [
+                                                              "General (2212)",
+                                                              "BUILTIN_1 (45)",
+                                                              "_(* #,##0_);_(* \\(#,##0\\);_(* \"-\"??_);_(@_) (18)"
+                                                          ],
+                                           "errorCounts":  {
+
+                                                           },
+                                           "sampleValues":  [
+                                                                "17",
+                                                                "PS",
+                                                                "2",
+                                                                "1",
+                                                                "8",
+                                                                "34"
+                                                            ],
+                                           "wmsScopeStatus":  "PENDING"
+                                       },
+                                       {
+                                           "colIndex":  16,
+                                           "colLetter":  "P",
+                                           "headerRows1To10":  [
+                                                                   "R4: 18",
+                                                                   "R6: ASS",
+                                                                   "R10: 4"
+                                                               ],
+                                           "nonEmptyCount":  1290,
+                                           "dominantType":  "number",
+                                           "typeBreakdown":  {
+                                                                 "number":  1287,
+                                                                 "string_shared":  2,
+                                                                 "whitespace_only":  1
+                                                             },
+                                           "formulaCount":  0,
+                                           "zeroHardcodedCount":  2,
+                                           "zeroFormulaCount":  0,
+                                           "emptyFormulaCount":  0,
+                                           "leadingZeroTextCount":  0,
+                                           "leadingZeroFormattedNumCount":  0,
+                                           "trimSpaceCount":  0,
+                                           "distinctValues":  71,
+                                           "duplicateDistinctKeys":  42,
+                                           "topFormats":  [
+                                                              "General (1202)",
+                                                              "_(* #,##0_);_(* \\(#,##0\\);_(* \"-\"_);_(@_) (80)",
+                                                              "_-* #,##0_-;\\-* #,##0_-;_-* \"-\"_-;_-@_- (7)"
+                                                          ],
+                                           "errorCounts":  {
+
+                                                           },
+                                           "sampleValues":  [
+                                                                "18",
+                                                                "ASS",
+                                                                "4",
+                                                                "106",
+                                                                "1",
+                                                                "41"
+                                                            ],
+                                           "wmsScopeStatus":  "PENDING"
+                                       },
+                                       {
+                                           "colIndex":  17,
+                                           "colLetter":  "Q",
+                                           "headerRows1To10":  [
+                                                                   "R4: 19",
+                                                                   "R6: QC"
+                                                               ],
+                                           "nonEmptyCount":  597,
+                                           "dominantType":  "number",
+                                           "typeBreakdown":  {
+                                                                 "number":  595,
+                                                                 "string_shared":  1,
+                                                                 "whitespace_only":  1
+                                                             },
+                                           "formulaCount":  0,
+                                           "zeroHardcodedCount":  3,
+                                           "zeroFormulaCount":  0,
+                                           "emptyFormulaCount":  0,
+                                           "leadingZeroTextCount":  0,
+                                           "leadingZeroFormattedNumCount":  0,
+                                           "trimSpaceCount":  0,
+                                           "distinctValues":  36,
+                                           "duplicateDistinctKeys":  22,
+                                           "topFormats":  [
+                                                              "General (588)",
+                                                              "_(* #,##0_);_(* \\(#,##0\\);_(* \"-\"_);_(@_) (9)"
+                                                          ],
+                                           "errorCounts":  {
+
+                                                           },
+                                           "sampleValues":  [
+                                                                "19",
+                                                                "QC",
+                                                                "2",
+                                                                "8",
+                                                                "3",
+                                                                "15"
+                                                            ],
+                                           "wmsScopeStatus":  "PENDING"
+                                       },
+                                       {
+                                           "colIndex":  18,
+                                           "colLetter":  "R",
+                                           "headerRows1To10":  [
+                                                                   "R4: 20",
+                                                                   "R6: ME",
+                                                                   "R7: 4",
+                                                                   "R8: 12",
+                                                                   "R9: 80"
+                                                               ],
+                                           "nonEmptyCount":  775,
+                                           "dominantType":  "number",
+                                           "typeBreakdown":  {
+                                                                 "number":  766,
+                                                                 "string_shared":  8,
+                                                                 "whitespace_only":  1
+                                                             },
+                                           "formulaCount":  0,
+                                           "zeroHardcodedCount":  2,
+                                           "zeroFormulaCount":  0,
+                                           "emptyFormulaCount":  0,
+                                           "leadingZeroTextCount":  0,
+                                           "leadingZeroFormattedNumCount":  0,
+                                           "trimSpaceCount":  0,
+                                           "distinctValues":  103,
+                                           "duplicateDistinctKeys":  55,
+                                           "topFormats":  [
+                                                              "General (765)",
+                                                              "_(* #,##0_);_(* \\(#,##0\\);_(* \"-\"??_);_(@_) (10)"
+                                                          ],
+                                           "errorCounts":  {
+
+                                                           },
+                                           "sampleValues":  [
+                                                                "20",
+                                                                "ME",
+                                                                "4",
+                                                                "12",
+                                                                "80",
+                                                                "42"
+                                                            ],
+                                           "wmsScopeStatus":  "PENDING"
+                                       },
+                                       {
+                                           "colIndex":  19,
+                                           "colLetter":  "S",
+                                           "headerRows1To10":  [
+                                                                   "R4: 21",
+                                                                   "R6: Tổng",
+                                                                   "R7: 4",
+                                                                   "R8: 12",
+                                                                   "R9: 80"
+                                                               ],
+                                           "nonEmptyCount":  6436,
+                                           "dominantType":  "number",
+                                           "typeBreakdown":  {
+                                                                 "number":  6435,
+                                                                 "string_shared":  1
+                                                             },
+                                           "formulaCount":  6325,
+                                           "zeroHardcodedCount":  27,
+                                           "zeroFormulaCount":  671,
+                                           "emptyFormulaCount":  0,
+                                           "leadingZeroTextCount":  0,
+                                           "leadingZeroFormattedNumCount":  0,
+                                           "trimSpaceCount":  0,
+                                           "distinctValues":  198,
+                                           "duplicateDistinctKeys":  111,
+                                           "topFormats":  [
+                                                              "General (6436)"
+                                                          ],
+                                           "errorCounts":  {
+
+                                                           },
+                                           "sampleValues":  [
+                                                                "21",
+                                                                "Tổng",
+                                                                "4",
+                                                                "12",
+                                                                "80",
+                                                                "48"
+                                                            ],
+                                           "wmsScopeStatus":  "PENDING"
+                                       },
+                                       {
+                                           "colIndex":  20,
+                                           "colLetter":  "T",
+                                           "headerRows1To10":  [
+                                                                   "R4: 25",
+                                                                   "R5: Sử dụng SC",
+                                                                   "R6: 2025",
+                                                                   "R7: 0",
+                                                                   "R8: 8"
+                                                               ],
+                                           "nonEmptyCount":  6319,
+                                           "dominantType":  "number",
+                                           "typeBreakdown":  {
+                                                                 "number":  6318,
+                                                                 "string_shared":  1
+                                                             },
+                                           "formulaCount":  0,
+                                           "zeroHardcodedCount":  5701,
+                                           "zeroFormulaCount":  0,
+                                           "emptyFormulaCount":  0,
+                                           "leadingZeroTextCount":  0,
+                                           "leadingZeroFormattedNumCount":  0,
+                                           "trimSpaceCount":  0,
+                                           "distinctValues":  46,
+                                           "duplicateDistinctKeys":  23,
+                                           "topFormats":  [
+                                                              "General (6319)"
+                                                          ],
+                                           "errorCounts":  {
+
+                                                           },
+                                           "sampleValues":  [
+                                                                "25",
+                                                                "Sử dụng SC",
+                                                                "2025",
+                                                                "0",
+                                                                "8",
+                                                                "1"
+                                                            ],
+                                           "wmsScopeStatus":  "PENDING"
+                                       },
+                                       {
+                                           "colIndex":  21,
+                                           "colLetter":  "U",
+                                           "headerRows1To10":  [
+                                                                   "R6: 2026"
+                                                               ],
+                                           "nonEmptyCount":  1,
+                                           "dominantType":  "number",
+                                           "typeBreakdown":  {
+                                                                 "number":  1
+                                                             },
+                                           "formulaCount":  0,
+                                           "zeroHardcodedCount":  0,
+                                           "zeroFormulaCount":  0,
+                                           "emptyFormulaCount":  0,
+                                           "leadingZeroTextCount":  0,
+                                           "leadingZeroFormattedNumCount":  0,
+                                           "trimSpaceCount":  0,
+                                           "distinctValues":  1,
+                                           "duplicateDistinctKeys":  0,
+                                           "topFormats":  [
+                                                              "General (1)"
+                                                          ],
+                                           "errorCounts":  {
+
+                                                           },
+                                           "sampleValues":  [
+                                                                "2026"
+                                                            ],
+                                           "wmsScopeStatus":  "PENDING"
+                                       },
+                                       {
+                                           "colIndex":  22,
+                                           "colLetter":  "V",
+                                           "headerRows1To10":  [
+                                                                   "R4: 26",
+                                                                   "R5: Chi phí (Đơn giá)",
+                                                                   "R8: 4880000"
+                                                               ],
+                                           "nonEmptyCount":  4499,
+                                           "dominantType":  "number",
+                                           "typeBreakdown":  {
+                                                                 "number":  3675,
+                                                                 "string_shared":  1,
+                                                                 "error":  823
+                                                             },
+                                           "formulaCount":  0,
+                                           "zeroHardcodedCount":  0,
+                                           "zeroFormulaCount":  0,
+                                           "emptyFormulaCount":  0,
+                                           "leadingZeroTextCount":  0,
+                                           "leadingZeroFormattedNumCount":  0,
+                                           "trimSpaceCount":  0,
+                                           "distinctValues":  1424,
+                                           "duplicateDistinctKeys":  419,
+                                           "topFormats":  [
+                                                              "_(* #,##0_);_(* \\(#,##0\\);_(* \"-\"??_);_(@_) (4489)",
+                                                              "00,000 (3)",
+                                                              "000,000 (3)"
+                                                          ],
+                                           "errorCounts":  {
+                                                               "#N/A":  823
+                                                           },
+                                           "sampleValues":  [
+                                                                "26",
+                                                                "Chi phí (Đơn giá)",
+                                                                "4880000",
+                                                                "840500",
+                                                                "1200000",
+                                                                "17160000"
+                                                            ],
+                                           "wmsScopeStatus":  "PENDING"
+                                       },
+                                       {
+                                           "colIndex":  23,
+                                           "colLetter":  "W",
+                                           "headerRows1To10":  [
+                                                                   "R4: 27",
+                                                                   "R5: Thành tiền"
+                                                               ],
+                                           "nonEmptyCount":  4391,
+                                           "dominantType":  "number",
+                                           "typeBreakdown":  {
+                                                                 "number":  3567,
+                                                                 "string_shared":  1,
+                                                                 "error":  823
+                                                             },
+                                           "formulaCount":  0,
+                                           "zeroHardcodedCount":  21,
+                                           "zeroFormulaCount":  0,
+                                           "emptyFormulaCount":  0,
+                                           "leadingZeroTextCount":  0,
+                                           "leadingZeroFormattedNumCount":  0,
+                                           "trimSpaceCount":  0,
+                                           "distinctValues":  2007,
+                                           "duplicateDistinctKeys":  485,
+                                           "topFormats":  [
+                                                              "_(* #,##0_);_(* \\(#,##0\\);_(* \"-\"??_);_(@_) (4390)",
+                                                              "General (1)"
+                                                          ],
+                                           "errorCounts":  {
+                                                               "#N/A":  823
+                                                           },
+                                           "sampleValues":  [
+                                                                "27",
+                                                                "Thành tiền",
+                                                                "7564500",
+                                                                "9245500",
+                                                                "4202500",
+                                                                "1681000"
+                                                            ],
+                                           "wmsScopeStatus":  "PENDING"
+                                       },
+                                       {
+                                           "colIndex":  24,
+                                           "colLetter":  "X",
+                                           "headerRows1To10":  [
+                                                                   "R1: Mã số:",
+                                                                   "R2: Lần ban hành: Lần 03",
+                                                                   "R3: Ngày ban hành: 22/4/2018",
+                                                                   "R4: 28",
+                                                                   "R5: Thời gian đáp ứng (ngày)"
+                                                               ],
+                                           "nonEmptyCount":  5344,
+                                           "dominantType":  "number",
+                                           "typeBreakdown":  {
+                                                                 "string_shared":  112,
+                                                                 "number":  4436,
+                                                                 "error":  796
+                                                             },
+                                           "formulaCount":  0,
+                                           "zeroHardcodedCount":  2139,
+                                           "zeroFormulaCount":  0,
+                                           "emptyFormulaCount":  0,
+                                           "leadingZeroTextCount":  0,
+                                           "leadingZeroFormattedNumCount":  0,
+                                           "trimSpaceCount":  0,
+                                           "distinctValues":  63,
+                                           "duplicateDistinctKeys":  32,
+                                           "topFormats":  [
+                                                              "General (5340)",
+                                                              "BUILTIN_9 (3)",
+                                                              "_(* #,##0_);_(* \\(#,##0\\);_(* \"-\"??_);_(@_) (1)"
+                                                          ],
+                                           "errorCounts":  {
+                                                               "#N/A":  784,
+                                                               "#VALUE!":  12
+                                                           },
+                                           "sampleValues":  [
+                                                                "Ngày ban hành: 22/4/2018",
+                                                                "28",
+                                                                "Thời gian đáp ứng (ngày)",
+                                                                "0",
+                                                                "2",
+                                                                "#N/A"
+                                                            ],
+                                           "wmsScopeStatus":  "PENDING"
+                                       },
+                                       {
+                                           "colIndex":  25,
+                                           "colLetter":  "Y",
+                                           "headerRows1To10":  [
+                                                                   "R4: 29",
+                                                                   "R5: Mức độ ưu tiên của VT",
+                                                                   "R7: 2",
+                                                                   "R8: 2",
+                                                                   "R9: 2"
+                                                               ],
+                                           "nonEmptyCount":  6210,
+                                           "dominantType":  "number",
+                                           "typeBreakdown":  {
+                                                                 "number":  6180,
+                                                                 "string_shared":  1,
+                                                                 "error":  29
+                                                             },
+                                           "formulaCount":  11,
+                                           "zeroHardcodedCount":  131,
+                                           "zeroFormulaCount":  2,
+                                           "emptyFormulaCount":  0,
+                                           "leadingZeroTextCount":  0,
+                                           "leadingZeroFormattedNumCount":  0,
+                                           "trimSpaceCount":  0,
+                                           "distinctValues":  7,
+                                           "duplicateDistinctKeys":  5,
+                                           "topFormats":  [
+                                                              "General (6209)",
+                                                              "_(* #,##0_);_(* \\(#,##0\\);_(* \"-\"??_);_(@_) (1)"
+                                                          ],
+                                           "errorCounts":  {
+                                                               "#N/A":  29
+                                                           },
+                                           "sampleValues":  [
+                                                                "29",
+                                                                "Mức độ ưu tiên của VT",
+                                                                "2",
+                                                                "1",
+                                                                "0",
+                                                                "3"
+                                                            ],
+                                           "wmsScopeStatus":  "PENDING"
+                                       },
+                                       {
+                                           "colIndex":  26,
+                                           "colLetter":  "Z",
+                                           "headerRows1To10":  [
+                                                                   "R4: 32",
+                                                                   "R5: Min",
+                                                                   "R10: 4"
+                                                               ],
+                                           "nonEmptyCount":  186,
+                                           "dominantType":  "number",
+                                           "typeBreakdown":  {
+                                                                 "number":  180,
+                                                                 "string_shared":  6
+                                                             },
+                                           "formulaCount":  0,
+                                           "zeroHardcodedCount":  35,
+                                           "zeroFormulaCount":  0,
+                                           "emptyFormulaCount":  0,
+                                           "leadingZeroTextCount":  0,
+                                           "leadingZeroFormattedNumCount":  0,
+                                           "trimSpaceCount":  0,
+                                           "distinctValues":  15,
+                                           "duplicateDistinctKeys":  10,
+                                           "topFormats":  [
+                                                              "BUILTIN_1 (180)",
+                                                              "General (6)"
+                                                          ],
+                                           "errorCounts":  {
+
+                                                           },
+                                           "sampleValues":  [
+                                                                "32",
+                                                                "Min",
+                                                                "4",
+                                                                "0",
+                                                                "1",
+                                                                "3"
+                                                            ],
+                                           "wmsScopeStatus":  "PENDING"
+                                       },
+                                       {
+                                           "colIndex":  27,
+                                           "colLetter":  "AA",
+                                           "headerRows1To10":  [
+                                                                   "R4: 33",
+                                                                   "R5: Max",
+                                                                   "R10: 4"
+                                                               ],
+                                           "nonEmptyCount":  184,
+                                           "dominantType":  "number",
+                                           "typeBreakdown":  {
+                                                                 "number":  178,
+                                                                 "string_shared":  6
+                                                             },
+                                           "formulaCount":  0,
+                                           "zeroHardcodedCount":  35,
+                                           "zeroFormulaCount":  0,
+                                           "emptyFormulaCount":  0,
+                                           "leadingZeroTextCount":  0,
+                                           "leadingZeroFormattedNumCount":  0,
+                                           "trimSpaceCount":  0,
+                                           "distinctValues":  22,
+                                           "duplicateDistinctKeys":  12,
+                                           "topFormats":  [
+                                                              "BUILTIN_1 (178)",
+                                                              "General (6)"
+                                                          ],
+                                           "errorCounts":  {
+
+                                                           },
+                                           "sampleValues":  [
+                                                                "33",
+                                                                "Max",
+                                                                "4",
+                                                                "0",
+                                                                "1",
+                                                                "2"
+                                                            ],
+                                           "wmsScopeStatus":  "PENDING"
+                                       },
+                                       {
+                                           "colIndex":  28,
+                                           "colLetter":  "AB",
+                                           "headerRows1To10":  [
+                                                                   "R4: 34",
+                                                                   "R5: Tồn kho",
+                                                                   "R6: H1",
+                                                                   "R7: 0",
+                                                                   "R8: 0"
+                                                               ],
+                                           "nonEmptyCount":  6594,
+                                           "dominantType":  "number",
+                                           "typeBreakdown":  {
+                                                                 "number":  6592,
+                                                                 "string_shared":  2
+                                                             },
+                                           "formulaCount":  6591,
+                                           "zeroHardcodedCount":  0,
+                                           "zeroFormulaCount":  4253,
+                                           "emptyFormulaCount":  0,
+                                           "leadingZeroTextCount":  0,
+                                           "leadingZeroFormattedNumCount":  0,
+                                           "trimSpaceCount":  0,
+                                           "distinctValues":  80,
+                                           "duplicateDistinctKeys":  44,
+                                           "topFormats":  [
+                                                              "General (6594)"
+                                                          ],
+                                           "errorCounts":  {
+
+                                                           },
+                                           "sampleValues":  [
+                                                                "34",
+                                                                "Tồn kho",
+                                                                "H1",
+                                                                "0",
+                                                                "13",
+                                                                "7"
+                                                            ],
+                                           "wmsScopeStatus":  "PENDING"
+                                       },
+                                       {
+                                           "colIndex":  29,
+                                           "colLetter":  "AC",
+                                           "headerRows1To10":  [
+                                                                   "R4: 35",
+                                                                   "R6: H2",
+                                                                   "R7: 0",
+                                                                   "R8: 0",
+                                                                   "R9: 5"
+                                                               ],
+                                           "nonEmptyCount":  6593,
+                                           "dominantType":  "number",
+                                           "typeBreakdown":  {
+                                                                 "number":  6592,
+                                                                 "string_shared":  1
+                                                             },
+                                           "formulaCount":  6591,
+                                           "zeroHardcodedCount":  0,
+                                           "zeroFormulaCount":  5799,
+                                           "emptyFormulaCount":  0,
+                                           "leadingZeroTextCount":  0,
+                                           "leadingZeroFormattedNumCount":  0,
+                                           "trimSpaceCount":  0,
+                                           "distinctValues":  95,
+                                           "duplicateDistinctKeys":  39,
+                                           "topFormats":  [
+                                                              "General (6593)"
+                                                          ],
+                                           "errorCounts":  {
+
+                                                           },
+                                           "sampleValues":  [
+                                                                "35",
+                                                                "H2",
+                                                                "0",
+                                                                "5",
+                                                                "2",
+                                                                "10"
+                                                            ],
+                                           "wmsScopeStatus":  "PENDING"
+                                       },
+                                       {
+                                           "colIndex":  30,
+                                           "colLetter":  "AD",
+                                           "headerRows1To10":  [
+                                                                   "R4: 44",
+                                                                   "R5: Note Ghi chú"
+                                                               ],
+                                           "nonEmptyCount":  645,
+                                           "dominantType":  "string_shared",
+                                           "typeBreakdown":  {
+                                                                 "number":  1,
+                                                                 "string_shared":  638,
+                                                                 "whitespace_only":  6
+                                                             },
+                                           "formulaCount":  0,
+                                           "zeroHardcodedCount":  0,
+                                           "zeroFormulaCount":  0,
+                                           "emptyFormulaCount":  0,
+                                           "leadingZeroTextCount":  0,
+                                           "leadingZeroFormattedNumCount":  0,
+                                           "trimSpaceCount":  5,
+                                           "distinctValues":  258,
+                                           "duplicateDistinctKeys":  62,
+                                           "topFormats":  [
+                                                              "General (620)",
+                                                              "_(* #,##0_);_(* \\(#,##0\\);_(* \"-\"_);_(@_) (24)",
+                                                              "BUILTIN_DATE_14 (1)"
+                                                          ],
+                                           "errorCounts":  {
+
+                                                           },
+                                           "sampleValues":  [
+                                                                "44",
+                                                                "Note Ghi chú",
+                                                                "Thêm dòng điện",
+                                                                "sửa 26.12.2023",
+                                                                "Sửa 26.12.2023",
+                                                                "Chưa cần vì có một máy wax dự phòng"
+                                                            ],
+                                           "wmsScopeStatus":  "PENDING"
+                                       },
+                                       {
+                                           "colIndex":  31,
+                                           "colLetter":  "AE",
+                                           "headerRows1To10":  [
+                                                                   "R4: 47",
+                                                                   "R5: Auto min max duyệt chạy"
+                                                               ],
+                                           "nonEmptyCount":  201,
+                                           "dominantType":  "number",
+                                           "typeBreakdown":  {
+                                                                 "number":  200,
+                                                                 "string_shared":  1
+                                                             },
+                                           "formulaCount":  0,
+                                           "zeroHardcodedCount":  0,
+                                           "zeroFormulaCount":  0,
+                                           "emptyFormulaCount":  0,
+                                           "leadingZeroTextCount":  0,
+                                           "leadingZeroFormattedNumCount":  0,
+                                           "trimSpaceCount":  0,
+                                           "distinctValues":  11,
+                                           "duplicateDistinctKeys":  8,
+                                           "topFormats":  [
+                                                              "General (201)"
+                                                          ],
+                                           "errorCounts":  {
+
+                                                           },
+                                           "sampleValues":  [
+                                                                "47",
+                                                                "Auto min max duyệt chạy",
+                                                                "1",
+                                                                "2",
+                                                                "3",
+                                                                "6"
+                                                            ],
+                                           "wmsScopeStatus":  "PENDING"
+                                       },
+                                       {
+                                           "colIndex":  32,
+                                           "colLetter":  "AF",
+                                           "headerRows1To10":  [
+                                                                   "R1: số âm nhỏ hơn min số dương lớn hơn min",
+                                                                   "R4: 49",
+                                                                   "R5: Tồn \u003c min"
+                                                               ],
+                                           "nonEmptyCount":  3,
+                                           "dominantType":  "string_shared",
+                                           "typeBreakdown":  {
+                                                                 "string_shared":  2,
+                                                                 "number":  1
+                                                             },
+                                           "formulaCount":  0,
+                                           "zeroHardcodedCount":  0,
+                                           "zeroFormulaCount":  0,
+                                           "emptyFormulaCount":  0,
+                                           "leadingZeroTextCount":  0,
+                                           "leadingZeroFormattedNumCount":  0,
+                                           "trimSpaceCount":  0,
+                                           "distinctValues":  3,
+                                           "duplicateDistinctKeys":  0,
+                                           "topFormats":  [
+                                                              "General (3)"
+                                                          ],
+                                           "errorCounts":  {
+
+                                                           },
+                                           "sampleValues":  [
+                                                                "49",
+                                                                "Tồn \u003c min"
+                                                            ],
+                                           "wmsScopeStatus":  "PENDING"
+                                       },
+                                       {
+                                           "colIndex":  33,
+                                           "colLetter":  "AG",
+                                           "headerRows1To10":  [
+                                                                   "R3: trích xuất ĐH",
+                                                                   "R4: 51",
+                                                                   "R5: SL cần đặt"
+                                                               ],
+                                           "nonEmptyCount":  3,
+                                           "dominantType":  "string_shared",
+                                           "typeBreakdown":  {
+                                                                 "string_shared":  2,
+                                                                 "number":  1
+                                                             },
+                                           "formulaCount":  0,
+                                           "zeroHardcodedCount":  0,
+                                           "zeroFormulaCount":  0,
+                                           "emptyFormulaCount":  0,
+                                           "leadingZeroTextCount":  0,
+                                           "leadingZeroFormattedNumCount":  0,
+                                           "trimSpaceCount":  0,
+                                           "distinctValues":  3,
+                                           "duplicateDistinctKeys":  0,
+                                           "topFormats":  [
+                                                              "General (3)"
+                                                          ],
+                                           "errorCounts":  {
+
+                                                           },
+                                           "sampleValues":  [
+                                                                "trích xuất ĐH",
+                                                                "51",
+                                                                "SL cần đặt"
+                                                            ],
+                                           "wmsScopeStatus":  "PENDING"
+                                       },
+                                       {
+                                           "colIndex":  34,
+                                           "colLetter":  "AH",
+                                           "headerRows1To10":  [
+                                                                   "R4: 52",
+                                                                   "R5: Mục đích sử dụng"
+                                                               ],
+                                           "nonEmptyCount":  3,
+                                           "dominantType":  "number",
+                                           "typeBreakdown":  {
+                                                                 "number":  1,
+                                                                 "string_shared":  1,
+                                                                 "whitespace_only":  1
+                                                             },
+                                           "formulaCount":  0,
+                                           "zeroHardcodedCount":  0,
+                                           "zeroFormulaCount":  0,
+                                           "emptyFormulaCount":  0,
+                                           "leadingZeroTextCount":  0,
+                                           "leadingZeroFormattedNumCount":  0,
+                                           "trimSpaceCount":  0,
+                                           "distinctValues":  3,
+                                           "duplicateDistinctKeys":  0,
+                                           "topFormats":  [
+                                                              "General (3)"
+                                                          ],
+                                           "errorCounts":  {
+
+                                                           },
+                                           "sampleValues":  [
+                                                                "52",
+                                                                "Mục đích sử dụng",
+                                                                " "
+                                                            ],
+                                           "wmsScopeStatus":  "PENDING"
+                                       },
+                                       {
+                                           "colIndex":  35,
+                                           "colLetter":  "AI",
+                                           "headerRows1To10":  [
+                                                                   "R4: 53",
+                                                                   "R5: Người đặt"
+                                                               ],
+                                           "nonEmptyCount":  2,
+                                           "dominantType":  "number",
+                                           "typeBreakdown":  {
+                                                                 "number":  1,
+                                                                 "string_shared":  1
+                                                             },
+                                           "formulaCount":  0,
+                                           "zeroHardcodedCount":  0,
+                                           "zeroFormulaCount":  0,
+                                           "emptyFormulaCount":  0,
+                                           "leadingZeroTextCount":  0,
+                                           "leadingZeroFormattedNumCount":  0,
+                                           "trimSpaceCount":  0,
+                                           "distinctValues":  2,
+                                           "duplicateDistinctKeys":  0,
+                                           "topFormats":  [
+                                                              "General (2)"
+                                                          ],
+                                           "errorCounts":  {
+
+                                                           },
+                                           "sampleValues":  [
+                                                                "53",
+                                                                "Người đặt"
+                                                            ],
+                                           "wmsScopeStatus":  "PENDING"
+                                       },
+                                       {
+                                           "colIndex":  36,
+                                           "colLetter":  "AJ",
+                                           "headerRows1To10":  [
+                                                                   "R4: 54",
+                                                                   "R5: Xưởng"
+                                                               ],
+                                           "nonEmptyCount":  2,
+                                           "dominantType":  "number",
+                                           "typeBreakdown":  {
+                                                                 "number":  1,
+                                                                 "string_shared":  1
+                                                             },
+                                           "formulaCount":  0,
+                                           "zeroHardcodedCount":  0,
+                                           "zeroFormulaCount":  0,
+                                           "emptyFormulaCount":  0,
+                                           "leadingZeroTextCount":  0,
+                                           "leadingZeroFormattedNumCount":  0,
+                                           "trimSpaceCount":  0,
+                                           "distinctValues":  2,
+                                           "duplicateDistinctKeys":  0,
+                                           "topFormats":  [
+                                                              "General (2)"
+                                                          ],
+                                           "errorCounts":  {
+
+                                                           },
+                                           "sampleValues":  [
+                                                                "54",
+                                                                "Xưởng"
+                                                            ],
+                                           "wmsScopeStatus":  "PENDING"
+                                       }
+                                   ]
+                   }
+               ]
+}
