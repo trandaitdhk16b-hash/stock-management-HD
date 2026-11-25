@@ -1,0 +1,85 @@
+# ==============================================================================
+# WMS PROJECT (HTMV1 & HTMV2) - .gitignore
+# Theo DEC-06 (APPROVED WITH CONDITIONS):
+# Khong commit du lieu Excel goc, thong tin bi mat hoac file backup.
+# ==============================================================================
+
+# --- 1. Du lieu Excel goc & du lieu nghiep vu tho (03_EXCEL_DATA) ---
+# Chan toan bo file trong 03_EXCEL_DATA, chi cho phep commit file profile/tom tat
+# Markdown/JSON da an danh khi duoc duyet ro rang (neu co sau nay).
+03_EXCEL_DATA/*
+03_EXCEL_DATA/**/*
+!03_EXCEL_DATA/.gitkeep
+*.xls
+*.xlsx
+*.xlsm
+*.xlsb
+*.csv
+# Ngoai le duy nhat cho phep theo doi (neu can): khong tu dong add file Excel goc
+# Luu y: WMS_MASTER_ROADMAP.xlsx nam trong 00_PROJECT_DOCUMENTS cung duoc chan
+# boi quy tac *.xlsx de tranh ghi de/commit nham file Excel neu chua duoc duyet.
+
+# --- 2. File Backup & Dump co so du lieu (04_BACKUP & Database dumps) ---
+04_BACKUP/*
+04_BACKUP/**/*
+!04_BACKUP/.gitkeep
+*.bak
+*.backup
+*.dump
+*.sql
+*.sqlite
+*.sqlite3
+*.db
+*.mdb
+*.accdb
+*.zip
+*.7z
+*.rar
+*.tar
+*.tar.gz
+*.gz
+
+# --- 3. Thong tin bi mat, chung chi, khoa & cau hinh moi truong ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+*.cer
+*.pfx
+*.p12
+*.jks
+*.keystore
+*secret*
+*secrets*
+*credential*
+*credentials*
+*password*
+*token*
+*.kdbx
+
+# --- 4. Log, tam thoi & tep he dieu hanh / IDE ---
+*.log
+*.tmp
+*.temp
+~$*
+Thumbs.db
+Desktop.ini
+.DS_Store
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# --- 5. Thu muc build / dependencies (du phong cho cac giai doan sau P0) ---
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+venv/
+dist/
+build/
+out/
+bin/
+obj/
