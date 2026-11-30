@@ -59,6 +59,7 @@
 *credentials*
 *password*
 *token*
+!01_SOURCE_CODE/backend/WmsDemo.Api/Auth/JwtTokenService.cs
 *.kdbx
 
 # --- 4. Log, tam thoi & tep he dieu hanh / IDE ---
