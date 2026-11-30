@@ -1,0 +1,252 @@
+================================================================================
+   BÁO CÁO TỔNG HỢP THAY ĐỔI, TÌNH TRẠNG HIỆN TẠI & CƠ CHẾ HOẠT ĐỘNG HỆ THỐNG
+                     PHẦN MỀM QUẢN LÝ KHO WMS (HTMV1 & HTMV2)
+                 (BẢN CHUẨN ĐỒNG BỘ MỚI NHẤT — ĐÃ GỠ BỎ HOÀN TOÀN TAILSCALE)
+================================================================================
+Ngày lập / Đồng bộ : 30/11/2026 11:32 (UTC+7)
+Dự án / GitHub Repo: 1. WMS_PROJECT -> https://github.com/trandaitdhk16b-hash/stock-management-HD
+Nhánh chính        : master (tự động đồng bộ Render CI/CD)
+URL UAT Cloud 24/7 : https://stock-management-hd.onrender.com
+URL Nội bộ Local   : http://localhost:5000 (Kho chính wms_demo_db, chỉ máy bạn)
+Tài liệu nền đồng bộ: 00_PROJECT_DOCUMENTS/PROJECT_STATE.md (v1.4)
+Lưu ý bảo mật      : File báo cáo này KHÔNG chứa bất kỳ mật khẩu DB, JWT Secret
+                     hay API Key nào (có thể lưu trữ / gửi nội bộ an toàn).
+
+================================================================================
+PHẦN 1: NHỮNG GÌ ĐÃ THAY ĐỔI VÀ GIẢI THÍCH TẠI SAO
+================================================================================
+
+1.1. Sửa lỗi & Nâng cấp Engine đọc/nhập/xuất Excel (.NET 8 - WmsDemo.Core)
+--------------------------------------------------------------------------------
+[1] SmartExcelHeaderTracker.cs:
+    - Thay đổi:
+      + Thêm kiểm tra tính nhất quán hàng KEY_TRACKING cho file Spare (tránh
+        nhận nhầm dòng đánh số thứ tự cột ở Row 3 làm dòng tiêu đề).
+      + Bổ sung suy luận tiền tố xưởng cho các ô kề nhau không gộp ô
+        (InferAdjacentWorkshopPrefix).
+      + Chỉnh lại bộ lọc ngữ cảnh kho (HasWarehouseContext) để từ khóa "kho 1"
+        không khớp nhầm với chuỗi ngày "Tồn kho 16.11.26".
+      + Sửa logic chọn Sheet ở chế độ AUTO cho file "6.THẺ KHO TỔNG H1+H2":
+        loại trừ Sheet 1 ("Mã vật tư" - bảng tra 4 cột không chứa tồn kho) và
+        tự động chọn đúng Sheet 2 ("Tồn kho tháng 11" hoặc các tháng đổi tên),
+        đồng thời loại bỏ dòng banner tiêu đề báo cáo rộng ở Row 1-2.
+    - Tại sao phải sửa:
+      + File Excel thực tế của nhà máy có nhiều dòng tiêu đề gộp ô, dòng đánh số
+        thứ tự cột, và Sheet 1 chỉ là danh mục mã vật tư. Việc khóa chuẩn giúp
+        cột tồn kho H1/H2 không bao giờ bị lệch và được bảo vệ bởi unit test riêng.
+
+[2] Đồng bộ nghiệp vụ Spare H1 / H2, 6 phân xưởng & Xuất đơn hàng BM.18:
+    - Thay đổi:
+      + Đồng bộ phân xưởng thứ 6 là ES (Energy / Utilities) cùng 5 xưởng BS, PS,
+        ASS, QC, ME.
+      + Đồng bộ bảng material_plant_profiles (hồ sơ Spare tách riêng H1 & H2)
+        và view v_purchase_order_below_min (tự động tổng hợp vật tư dưới Min).
+      + Hỗ trợ nguồn nhập SPARE_H1 / SPARE_H2 và xuất file Excel yêu cầu mua hàng
+        chuẩn biểu mẫu ME/QT.02-BM.18 (MEYCMH{ddMMyy} - HTMV1/HTMV2.xlsx) ngay tại
+        Tab 3 "Vật tư dưới Min".
+    - Tại sao phải làm:
+      + Để quy trình từ nhập Spare H1/H2 -> theo dõi tồn dưới Min -> xuất phiếu
+        đề nghị mua hàng bám sát 100% quy trình giấy tờ thực tế của HTMV1 & HTMV2.
+
+[3] Nâng cấp Bước 2 Xem thử Demo Import & Bảng dữ liệu lớn (BE + FE):
+    - Thay đổi:
+      + Nâng giới hạn xem trước SimulationSampleLimit từ 50 -> 200 dòng, bổ sung
+        đầy đủ trường Đặc điểm kỹ thuật, Tổng thiết bị sử dụng, phân bổ xưởng,
+        vị trí H1/H2.
+      + Trên giao diện React (ReportsImportPage, MaterialsCatalogPage,
+        InventoryPage): thêm nút chọn nhanh 50 | 100 | 150 | 200 dòng, khung bảng
+        cao 68vh + nút "Xem dài toàn bảng", cố định cột trái (Dòng XL, Mã vật tư),
+        thanh cuộn ngang dính cố định (HorizontalScrollBar) và hiển thị đầy đủ
+        không cắt chữ.
+    - Tại sao phải làm:
+      + Giúp người vận hành đối chiếu trực quan nhiều dòng và đầy đủ thông số kỹ
+        thuật trước khi bấm nút "Duyệt ghi vào hệ thống", tránh nhập sai hàng loạt.
+
+1.2. Chống cache giao diện cũ & Chuẩn bị hạ tầng Cloud 24/7 (.NET 8 - WmsDemo.Api)
+--------------------------------------------------------------------------------
+[1] Program.cs:
+    - Thay đổi:
+      + Bổ sung header "Cache-Control: no-cache, no-store, must-revalidate" cho
+        file index.html (cả static file lẫn SPA fallback).
+      + Bổ sung middleware UseForwardedHeaders để đọc đúng HTTPS / IP thật khi
+        chạy sau reverse proxy (Render, Nginx, Caddy).
+    - Tại sao phải làm:
+      + Mỗi khi cập nhật bản mới lên Render, người test chỉ cần bấm F5 thông
+        thường là nhận ngay bản giao diện mới 100%, không bị trình duyệt cache cũ.
+
+[2] CloudDatabaseBootstrap.cs (+ bộ test CloudDatabaseBootstrapTests.cs):
+    - Thay đổi:
+      + Hỗ trợ tự đọc biến môi trường PORT (do Render/Railway cấp động).
+      + Hỗ trợ tự phân tích chuỗi kết nối Cloud DATABASE_URL (dạng postgresql://...
+        kèm SSL của Supabase / Render / Railway) mà KHÔNG ảnh hưởng cấu hình local.
+      + Cơ chế khởi tạo schema tự động có điều kiện (WMS_AUTO_INIT_DB=true): chỉ
+        chạy khi bảng public.materials chưa tồn tại, tuyệt đối không ghi đè dữ liệu
+        đã có khi container khởi động lại.
+    - Tại sao phải làm:
+      + Một mã nguồn duy nhất vừa chạy mượt trên Windows local (nội bộ nhà máy
+        sau này), vừa chạy 24/7 trên Render + Supabase mà không phải viết lại BE.
+
+1.3. Đóng gói Docker, Render Blueprint & Dọn sạch hoàn toàn hạ tầng thử nghiệm cũ
+--------------------------------------------------------------------------------
+[1] Bộ đóng gói Cloud 24/7 chính thức trong repo:
+    - Dockerfile (multi-stage: Node 20 build React -> .NET 8 SDK publish API ->
+      ASP.NET 8 Runtime nhẹ tích hợp sẵn wwwroot + SQL migration/seed).
+    - .dockerignore (loại trừ bin/obj/node_modules và dữ liệu Excel/checkpoint).
+    - render.yaml (Blueprint khai báo dịch vụ Docker + Health Check /api/v1/health).
+    - 04_DEPLOY_CLOUD/docker-compose.cloud-sandbox.yml (dự phòng chạy VPS Ubuntu).
+    - 04_DEPLOY_CLOUD/push_snapshot_to_cloud_db.ps1 (đẩy bản sao DB lên Cloud DB
+      an toàn mà không đưa dữ liệu thật lên GitHub).
+    - 04_DEPLOY_CLOUD/backup_main_db.ps1 (sao lưu nhanh DB chính wms_demo_db).
+    - 04_DEPLOY_CLOUD/DEPLOY_CLOUD_SANDBOX_GUIDE.md (hướng dẫn vận hành Cloud).
+
+[2] Đã gỡ bỏ hoàn toàn các thành phần chia sẻ local tạm thời trước đây:
+    - Tắt và xóa cấu hình tunnel/funnel, dừng tiến trình Sandbox cổng 5001, xóa
+      phím tắt Windows Startup (WMS_Sandbox_AutoStart.lnk), xóa toàn bộ script
+      chia sẻ local cũ trong 04_DEPLOY_CLOUD/ và file tạm trong LocalAppData / TEMP.
+    - Tại sao phải dọn sạch:
+      + Tập trung duy nhất vào 1 luồng UAT chuẩn 24/7 trên Cloud (Render + Supabase)
+        và 1 môi trường phát triển nội bộ sạch trên PC (localhost:5000), tránh
+        nhầm lẫn link và giải phóng tài nguyên chạy nền trên PC cá nhân.
+
+1.4. Bảo mật .gitignore, Đẩy GitHub & Triển khai chuẩn trên Render + Supabase
+--------------------------------------------------------------------------------
+[1] Cập nhật .gitignore:
+    - Cho phép theo dõi 02_DATABASE/migrations/*.sql và 02_DATABASE/seed_demo/*.sql.
+    - Chặn *.tsbuildinfo và giữ chặn tuyệt đối 03_EXCEL_DATA/*, *.xlsx, 04_BACKUP/*,
+      dump .sql sao lưu, .env, khóa bí mật và chứng chỉ.
+    - Mở ngoại lệ "!01_SOURCE_CODE/backend/WmsDemo.Api/Auth/JwtTokenService.cs"
+      (khắc phục lỗi quy tắc "*token*" từng ẩn file này khiến Render báo lỗi CS0246).
+
+[2] Kết nối Render Web Service <-> Supabase PostgreSQL 17.12:
+    - Phát hiện chuỗi trực tiếp db.rxezrjjxobvqjyjshsyj.supabase.co chỉ có IPv6
+      (Render không kết nối được) -> chuyển sang cổng IPv4 Session Pooler của
+      Supabase tại "aws-0-ap-northeast-1.pooler.supabase.com:5432" (SSL require).
+    - Cài extension pg_trgm trên Supabase, nạp bản sao chỉ đọc mới nhất từ
+      wms_demo_db (14.1 MB) lên Supabase và kiểm chứng đủ từng bảng.
+    - Bật Health Check Path = "/api/v1/health" trên Render service
+      srv-dc6fa556e07s73dpro6g, xác thực LIVE và kiểm thử end-to-end thành công.
+
+1.5. Kết quả đối chiếu dữ liệu mã "01-BS1-227" (Chỉ kiểm tra, không sửa dữ liệu)
+--------------------------------------------------------------------------------
+- Hệ thống đọc và hiển thị chính xác 100% theo 3 file Excel gốc:
+  + Mã 01-BS1-227 ("Adapter 25 phi 13", tồn H1 = 3 tại Kho BS, tồn H2 = 0) CHỈ
+    tồn tại trong file "6.THẺ KHO TỔNG H1+H2 THÁNG 11.2026 (2).xlsx" (Sheet
+    "Tồn kho tháng 11", dòng 35), hoàn toàn KHÔNG có trong cả "Spare H1.xlsx"
+    lẫn "Spare H2.xlsx".
+  + Tổng cộng 4,789 mã duy nhất trong Excel gốc (4,822 mã trong DB, gồm toàn bộ
+    102/102 mã đầu "01-BS1-*") chỉ có trên Thẻ Kho Tổng và không có trong 2 file
+    Spare gốc -> hiển thị hiện tại trên phần mềm là hoàn toàn chuẩn xác.
+
+
+================================================================================
+PHẦN 2: BÁO CÁO TÌNH TRẠNG HIỆN TẠI (ĐỒNG BỘ SẠCH — CHỈ CÒN 2 MÔI TRƯỜNG CHUẨN)
+================================================================================
+
+2.1. Hai môi trường vận hành chính thức hiện tại
+--------------------------------------------------------------------------------
++-------------------------+---------------------------------------------+------------------+
+| Môi trường              | Địa chỉ truy cập & Database                 | Trạng thái       |
++-------------------------+---------------------------------------------+------------------+
+| 1. CLOUD 24/7 UAT       | URL: https://stock-management-hd.onrender.com| LIVE / HEALTHY   |
+|    (Render + Supabase)  | DB : Supabase PostgreSQL 17.12 (IPv4 Pooler)| DB=True (24/7)   |
+|    -> MÔI TRƯỜNG DUY    |      Độc lập hoàn toàn với PC cá nhân       | HTTP 200 OK      |
+|       NHẤT GỬI TEST     |      Tắt PC web vẫn chạy 24/7 bình thường   | Auto-deploy Git  |
++-------------------------+---------------------------------------------+------------------+
+| 2. LOCAL MAIN (DEV/GỐC) | URL: http://localhost:5000 (chỉ máy bạn)    | HEALTHY          |
+|    -> SỬA CODE & TEST   | DB : wms_demo_db (PostgreSQL 16 local)      | DB=True          |
+|       TRƯỚC KHI PUSH    |      Cách ly 100%, không mở ra Internet     | Bảo vệ tuyệt đối |
++-------------------------+---------------------------------------------+------------------+
+
+2.2. Số liệu dữ liệu đã đối soát khớp 100% trên Cloud (Render + Supabase)
+--------------------------------------------------------------------------------
+- Danh mục vật tư (materials)                  : 14,434 mã
+- Tồn kho H1 (warehouse_h1_stock)              : 14,434 bản ghi (Tổng tồn H1 = 83,191.394)
+- Tồn kho H2 (warehouse_h2_stock)              : 14,434 bản ghi (Tổng tồn H2 = 47,619.270)
+- Hồ sơ dự phòng Spare H1 + H2                 :  9,844 hồ sơ (H1: 6,909 | H2: 2,935)
+- Phân bổ thiết bị 6 phân xưởng                : 16,705 dòng (BS, PS, ASS, QC, ME, ES)
+- Vật tư dưới Min cần đặt mua (view PO)        :  2,581 dòng
+- Hàng đợi chờ gắn mã (pending_code_materials) :  3,515 dòng
+- Hàng đợi duyệt mã trùng (duplicate_queue)    :  1,046 dòng
+- Đợt import đã nạp (import_batches)           :      3 đợt (Spare H1, Spare H2, Thẻ Kho Tổng)
+- Tài khoản phân quyền (users)                 :      6 tài khoản (4 vai trò RBAC)
+
+2.3. Trạng thái Mã nguồn, Kiểm thử & Quản trị dự án
+--------------------------------------------------------------------------------
+- GitHub Repo   : https://github.com/trandaitdhk16b-hash/stock-management-HD (master)
+- Unit Tests    : 174 / 174 PASS (xUnit, .NET 8 Release build, 0 Warning, 0 Error)
+- Bảo mật Repo  : 0 file Excel gốc, 0 dump SQL backup, 0 secret/API key trên GitHub
+- QA tổng thể   : Đang chờ lệnh chủ dự án sau vòng UAT trên Cloud
+- P6 Đóng gói   : Đang khóa theo đúng quy trình nghiệm thu 5 bước (Web Demo ->
+                  Người dùng kiểm thử -> Người dùng nghiệm thu -> Ra lệnh -> P6)
+
+
+================================================================================
+PHẦN 3: CƠ CHẾ HOẠT ĐỘNG & QUY TRÌNH SỬA ĐỔI / BỔ SUNG TIẾP THEO
+================================================================================
+
+3.1. Kiến trúc công nghệ chuẩn (Khóa theo DEC-09 / DEC-24)
+--------------------------------------------------------------------------------
+- Backend  : .NET 8 (ASP.NET Core 8.0), Clean 3-Layer (WmsDemo.Api, WmsDemo.Core,
+             WmsDemo.Infrastructure) + WmsDemo.Tests (xUnit).
+             + Npgsql 8.0.5 (SQL trực tiếp hiệu năng cao cho batch 14,434+ dòng).
+             + DocumentFormat.OpenXml 3.1.1 (đọc/ghi .xlsx thuần, upload mượt
+               file > 6.88 MB không giới hạn 4.5 MB).
+- Frontend : React 18.3 + TypeScript 5.6 + Vite 5.4 + Tailwind CSS 3.4 (Dark Mode
+             Navy) + TanStack Table 8 & Virtualizer 3.
+- Database : PostgreSQL 16 (local) / PostgreSQL 17.12 (Supabase Cloud) + pg_trgm.
+- Phục vụ  : Frontend build vào wwwroot, ASP.NET Core phục vụ cùng cổng với API
+             /api/v1/* (same-origin, dễ deploy cả Cloud lẫn Windows LAN nhà máy).
+
+3.2. Cơ chế Xác thực & Phân quyền RBAC (4 vai trò)
+--------------------------------------------------------------------------------
+- JWT Bearer Token (ký bằng Jwt__SecretKey độc lập từng môi trường) + BCrypt hash.
+- 4 vai trò phân quyền:
+  1. ADMIN    (admin_demo)             : Toàn quyền H1 & H2, import Excel, duyệt
+                                         mã trùng, gắn mã mới, quản trị tài khoản.
+  2. MANAGER  (manager_h1, manager_h2) : Quản lý kho thuộc phạm vi H1/H2, xem chéo
+                                         kho còn lại, Min/Max và đơn hàng.
+  3. STAFF    (staff_h1, staff_h2)     : Cập nhật tồn kho H1/H2, xem chéo, gắn mã mới.
+  4. ENGINEER (engineer_demo)          : Xem tồn kho H1/H2 và tạo đơn yêu cầu kỹ thuật.
+- Toàn bộ thao tác thay đổi dữ liệu quan trọng đều ghi vết trong bảng audit_logs.
+
+3.3. Cơ chế Nhập liệu Excel an toàn 3 bước & Xuất phiếu mua hàng BM.18
+--------------------------------------------------------------------------------
+- Bước 1 (Upload & Nhận diện cột thông minh): tự chọn đúng sheet & dò header 1-2 tầng.
+- Bước 2 (Mô phỏng & Xem Demo tối đa 200 dòng): CHƯA ghi vào DB thật, thống kê rõ
+  số dòng sạch / tự cập nhật / trùng mã / chờ gắn mã để Admin kiểm tra trước.
+- Bước 3 (Duyệt ghi vào hệ thống): ghi dòng hợp lệ vào các bảng chính; đưa dòng
+  thiếu mã vào pending_code_materials và dòng trùng vào duplicate_material_queue.
+- Xuất báo cáo .xlsx: Thẻ Kho Tổng (H1/H2/Tổng), Vật tư dưới Min, và Phiếu Yêu
+  Cầu Mua Hàng chuẩn mẫu ME/QT.02-BM.18 tách riêng HTMV1 (H1) và HTMV2 (H2).
+
+3.4. Quy trình chuẩn khi bạn yêu cầu sửa đổi hoặc bổ sung tính năng từ nay về sau
+--------------------------------------------------------------------------------
+Mỗi khi có phản hồi UAT cần sửa hoặc bổ sung:
+  Bước 1: Sửa code (BE/FE/DB migration) ngay trên máy local của bạn.
+  Bước 2: Chạy build Release + toàn bộ bộ test tự động (xUnit + TypeScript build)
+          và kiểm tra thực tế trên http://localhost:5000 (wms_demo_db).
+  Bước 3: Chạy git commit + git push lên nhánh master (stock-management-HD).
+  Bước 4: Render tự động build Docker & deploy bản mới (~2 phút) lên
+          https://stock-management-hd.onrender.com (giữ nguyên 100% dữ liệu khách
+          đang test trên Supabase; nếu có migration DB mới sẽ áp dụng an toàn
+          bằng SQL không làm mất dữ liệu đang chạy).
+  Bước 5: Người test chỉ cần bấm F5 trên trình duyệt để kiểm chứng bản mới ngay.
+
+3.5. Lưu ý vận hành gói Cloud miễn phí & Vệ sinh bảo mật
+--------------------------------------------------------------------------------
+1. Render gói Free ($0):
+   - Tự ngủ sau 15 phút không có truy cập; lần mở lại đầu tiên chờ ~30-50 giây
+     (không mất dữ liệu). Có thể nâng tạm Render Starter ($7/tháng, tính theo giờ
+     dùng thực tế) trong thời gian UAT cao điểm nếu muốn phản hồi tức thì 24/7.
+2. Supabase gói Free ($0 - 500 MB):
+   - Dữ liệu hiện tại chỉ chiếm ~20-30 MB. Lưu ý Supabase Free sẽ tạm dừng nếu
+     liên tục 7 ngày không có truy cập (bấm Restore trên Dashboard để mở lại).
+3. Sao lưu & Bảo mật:
+   - Sao lưu DB chính local bất kỳ lúc nào: chạy 04_DEPLOY_CLOUD\backup_main_db.ps1.
+   - Khi xong đợt UAT: xóa file tạm E:\0000. PHẦN MỀM KHO\RENDER_ENV_VARS.txt và
+     thu hồi Render API Key tại https://dashboard.render.com/u/settings#api-keys
+     nếu không còn nhu cầu theo dõi deploy tự động qua API.
+
+================================================================================
+                                 HẾT BÁO CÁO
+================================================================================

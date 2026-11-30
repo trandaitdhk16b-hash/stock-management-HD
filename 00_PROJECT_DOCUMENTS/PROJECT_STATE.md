@@ -1,9 +1,14 @@
 # TRẠNG THÁI DỰ ÁN WMS – HTMV1 & HTMV2 (`PROJECT_STATE`)
 
 - **Mã tài liệu:** `WMS-GOV-STATE-001` | **Tầng ngữ cảnh:** `L0 – Hot State (Luôn nạp đầu phiên)`
-- **Phiên bản:** `v1.3 (Cập nhật DEC-09/DEC-24 – Phê duyệt Thiết kế Phase 1 v1.3.1, khóa L1 + R1 .NET 8 & bắt đầu Giai đoạn 1 Web Demo)` | **Cập nhật:** `2026-11-26`
-- **Giai đoạn hiện tại:** `P0 ACCEPTED` & `P1-DESIGN APPROVED (v1.3.1)` → **`P1-DEMO – Giai đoạn 1: Chuẩn bị môi trường Demo` (`IN_PROGRESS` theo `DEC-24`)**
+- **Phiên bản:** `v1.4 (Cập nhật 2026-11-30 – Hoàn tất Web Demo P1, 174/174 tests PASS, đẩy GitHub stock-management-HD & triển khai Cloud UAT 24/7 trên Render + Supabase)` | **Cập nhật:** `2026-11-30`
+- **Giai đoạn hiện tại:** `P0 ACCEPTED` & `P1-DESIGN APPROVED (v1.3.1)` → **`P1-DEMO – ĐANG UAT CLOUD 24/7 (Render + Supabase)`**
 - **Workspace xác minh:** `E:\0000. PHẦN MỀM KHO\1. WMS_PROJECT`
+- **GitHub Remote chính thức:** `https://github.com/trandaitdhk16b-hash/stock-management-HD` (`master`)
+- **Môi trường vận hành chuẩn (2 môi trường sạch, tách biệt 100%):**
+  1. **Cloud 24/7 UAT (Render Docker + Supabase PostgreSQL 17.12 IPv4 Session Pooler):** `https://stock-management-hd.onrender.com` (`LIVE / HEALTHY`, `14,434` vật tư, `9,844` hồ sơ Spare H1/H2, `6` phân xưởng `BS/PS/ASS/QC/ME/ES`, `2,581` dòng PO dưới Min).
+  2. **Local Main (Phát triển & Kho gốc nội bộ):** `http://localhost:5000` → `wms_demo_db` (PostgreSQL 16 local, cách ly tuyệt đối, không mở ra Internet).
+- **Báo cáo đồng bộ hiện trạng mới nhất:** `00_PROJECT_DOCUMENTS/BAO_CAO_THAY_DOI_VA_VAN_HANH_WMS_20261130.txt`
 - **Giao thức điều hành hiệu lực:** `00_PROJECT_DOCUMENTS/AI_COLLABORATION_PROTOCOL.md` (`v0.2 – APPROVED WITH CONDITIONS`, `DEC-20`)
 
 ---
@@ -62,7 +67,8 @@
 - **L2 (Tài liệu giai đoạn – nạp theo mục):** `P1_WEB_DEMO_IMPLEMENTATION_PLAN.md` (`v1.1`), `P0_SURVEY_QUESTIONNAIRE.md` (`v1.1`), `06_CHECKPOINTS/P0_ROWTRACE_FULL_20261126/P0_ROWTRACE_FULL_ANALYSIS_BE.md`, `06_CHECKPOINTS/P0_DEEP_AUDIT_4ITEMS_20261126/P0_DEEP_AUDIT_4ITEMS_BE.md`
 - **L3 (Dữ liệu thô – CẤM nạp trực tiếp):** `WMS_MASTER_ROADMAP.xlsx`, `03_EXCEL_DATA/1. File vật tư lưu trữ/*` *(đã băm SHA-256 & bất biến 100%, bị `.gitignore:11` chặn)*, `04_BACKUP/*`
 - **Trạng thái Git, 4 Agent & Checkpoint:**
-  - Git Commit #1: `c9eb92a`; Git Commit #2: **`8e20cf5`** (đã hoàn tất theo `DEC-22`); **Git Commit #3: CHƯA PHÊ DUYỆT (`DECISION 05` / `DEC-24`)** — chỉ lập báo cáo danh sách tệp & kiểm tra bảo mật chờ Owner phê duyệt riêng.
+  - GitHub chính thức (`origin/master`): `https://github.com/trandaitdhk16b-hash/stock-management-HD` (lịch sử commit sạch: `c9eb92a` → `8e20cf5` → `141f717` → `c3a3734` → đồng bộ hiện tại; 0 file Excel/dump/secret).
+  - Bộ kiểm thử tự động: `174 / 174` xUnit PASS (`.NET 8` Release build); QA tổng thể độc lập đang chờ lệnh Owner sau vòng UAT trên Cloud.
   - Hệ thống 4 cuộc hội thoại cấp Project (`PA1`, đã `PASS` 5/5): `BOSS – WMS` (`5750d341...`), `FRONT-END – WMS` (`3ae3fad6...`), `BACK-END – WMS` (`edea3d66...`), `TESTER – WMS` (`a120b2aa...`, Mode A Read-Only, đủ 7 nhóm QA) + sổ trạng thái `06_CHECKPOINTS/AGENT_RUNTIME_STATE.json`.
   - Session Checkpoint gần nhất: `06_CHECKPOINTS/SESSION_CHECKPOINT_20261126_06.md`.
 
@@ -87,3 +93,4 @@
 | `v1.1` | 2026-11-25 | Mục 1–5 | Đồng bộ `DEC-21` & `DEC-22`: cập nhật **`P0-T05 = ACCEPTED`**, mở khóa **`P0-T04 = IN PROGRESS`**, đưa `WMS_CORE_REQ_EXCEL_SYNC_AND_RECONCILIATION.md` (`v1.0`) vào tầng `L1`, ghi nhận hệ thống 4 Agent (`PA1`), chốt `4a`/`4b` và bổ sung `REQ-EXL-PEND-11` (form xuất báo cáo Excel 5 cột đỏ & tự tính `SL cần đặt >= MIN`). |
 | `v1.2` | 2026-11-26 | Mục 1–6 (`DEC-23`) | Đóng **`INC-P0-001 = RESOLVED`**, cập nhật **`P0-T04 = ACCEPTED`** (`P0-ROWTRACE-FULL` & `P0-DEEP-AUDIT-4ITEMS` đều QC `PASS`), nâng `WMS-REQ-EXL-001` lên `v1.2 (APPROVED)` (`Spare H2!AB = H2`, `Spare H2!AC = H1 ref`, `Spare H1!AC = H1+ES [HOLD_ES_PENDING]`), và mở khóa **`P1-DESIGN = IN PROGRESS`** (thiết kế DB, Đồng bộ 3 Máy chủ, API Contract & UI/UX trước khi lập trình Web Demo). |
 | `v1.3` | 2026-11-26 | Mục 1–6 (`DEC-09`, `DEC-24`) | Phê duyệt Thiết kế `Phase 1 v1.3.1` (`P1-DESIGN = APPROVED`), khóa chính thức **`Mô hình L1`** & **`Runtime R1 – .NET 8`**, mở khóa **`P1-DEMO-G1`** (Chuẩn bị môi trường Demo trên PC); giữ khóa cứng chưa Git Commit đợt 3 và chưa cài đặt phần mềm khi chưa được Owner duyệt. |
+| `v1.4` | 2026-11-30 | Header, Mục 4, 6 | Hoàn tất Web Demo P1 (`14,434` vật tư, `9,844` hồ sơ Spare H1/H2, `6` phân xưởng `BS/PS/ASS/QC/ME/ES`, xuất phiếu mua hàng `ME/QT.02-BM.18`, `174/174` xUnit PASS), đẩy GitHub `stock-management-HD`, triển khai Cloud UAT 24/7 trên **Render + Supabase PostgreSQL 17.12** (`https://stock-management-hd.onrender.com`), gỡ bỏ hoàn toàn các script/dịch vụ chia sẻ local cũ và đồng bộ báo cáo chuẩn `BAO_CAO_THAY_DOI_VA_VAN_HANH_WMS_20261130.txt`. |
