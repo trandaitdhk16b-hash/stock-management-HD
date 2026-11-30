@@ -2,13 +2,13 @@
   "schemaVersion": "1.0",
   "project": "1. WMS_PROJECT",
   "projectId": "8754930d-9e0d-4e4b-8abf-45e0e94d5b66",
-  "updatedAt": "2026-11-25T19:52:00+07:00",
+  "updatedAt": "2026-11-27T01:18:30+07:00",
   "coordinationMode": "PA1_4_PROJECT_CHATS_PEER_MESSAGING_VERIFIED",
   "activePrimaryConversation": {
     "title": "BOSS – WMS",
     "conversationId": "5750d341-0248-4cae-928b-55615e16adf0"
   },
-  "latestSessionCheckpoint": "06_CHECKPOINTS/SESSION_CHECKPOINT_20261125_02.md",
+  "latestSessionCheckpoint": "06_CHECKPOINTS/SESSION_CHECKPOINT_20261126_06.md",
   "handedOffFrom": {
     "title": "Khôi Phục Phiên WMS",
     "conversationId": "b3b3d9ab-2c7e-4b0d-b09e-065d7c86e1c5",
@@ -29,13 +29,9 @@
       "projectChatTitle": "BOSS – WMS",
       "projectChatId": "5750d341-0248-4cae-928b-55615e16adf0",
       "customAgent": ".agents/rules/wms-boss-orchestrator.md",
-      "status": "RUNNING",
-      "currentTaskId": "P0-GOV-SYNC",
+      "status": "IDLE",
+      "currentTaskId": null,
       "allowedFiles": [
-        "00_PROJECT_DOCUMENTS/WMS_CORE_REQ_EXCEL_SYNC_AND_RECONCILIATION.md",
-        "00_PROJECT_DOCUMENTS/DECISION_LOG.md",
-        "00_PROJECT_DOCUMENTS/PROJECT_STATE.md",
-        "00_PROJECT_DOCUMENTS/P0_SURVEY_QUESTIONNAIRE.md",
         "06_CHECKPOINTS/*",
         "05_QC_REPORTS/*"
       ]
@@ -72,7 +68,92 @@
     "P0-T02": { "status": "PASS", "owner": "boss" },
     "P0-T03": { "status": "ACCEPTED", "owner": "boss" },
     "P0-T05": { "status": "ACCEPTED", "owner": "boss+backend+tester" },
-    "P0-T04": { "status": "IN_PROGRESS", "owner": "backend+frontend+tester" }
+    "P0-T04": {
+      "status": "ACCEPTED",
+      "owner": "backend+frontend+tester",
+      "previousStatus": "HALTED_MAPPING_CONFLICT_PASS_REVOKED",
+      "revokedAt": "2026-11-25T22:20:00+07:00",
+      "acceptedBy": "DEC-23",
+      "acceptedAt": "2026-11-26T14:07:00+07:00",
+      "resolutionNote": "INC-P0-001 RESOLVED via P0-ROWTRACE-FULL & P0-DEEP-AUDIT-4ITEMS (QC PASS) and WMS-REQ-EXL-001 v1.2."
+    },
+    "P0-ROWTRACE-FULL": {
+      "status": "ACCEPTED",
+      "owner": "boss+backend+tester",
+      "qcReportPath": "05_QC_REPORTS/P0_ROWTRACE_FULL_QC_REPORT.md",
+      "completedAt": "2026-11-26T10:45:00+07:00",
+      "acceptedBy": "DEC-23"
+    },
+    "P0-DEEP-AUDIT-4ITEMS": {
+      "status": "ACCEPTED",
+      "owner": "boss+backend+tester",
+      "qcReportPath": "05_QC_REPORTS/P0_DEEP_AUDIT_4ITEMS_QC_REPORT.md",
+      "completedAt": "2026-11-26T13:50:00+07:00",
+      "acceptedBy": "DEC-23"
+    },
+    "P1-DESIGN": {
+      "status": "APPROVED",
+      "owner": "boss+backend+frontend+tester",
+      "openedBy": "DEC-23",
+      "openedAt": "2026-11-26T14:08:00+07:00",
+      "qcReportPath": "05_QC_REPORTS/P1_DESIGN_QC_REPORT.md",
+      "completedAt": "2026-11-26T19:16:00+07:00",
+      "approvedBy": "DEC-24",
+      "approvedAt": "2026-11-26T19:25:00+07:00"
+    },
+    "P1-DEMO-G1": {
+      "status": "APPROVED",
+      "owner": "boss+backend+frontend+tester",
+      "openedBy": "DEC-24",
+      "openedAt": "2026-11-26T19:30:00+07:00",
+      "completedAt": "2026-11-26T19:39:00+07:00",
+      "approvedAt": "2026-11-26T19:43:00+07:00",
+      "planPath": "00_PROJECT_DOCUMENTS/P1_WEB_DEMO_IMPLEMENTATION_PLAN.md",
+      "qcReportPath": "05_QC_REPORTS/P1_DEMO_STAGE1_QC_REPORT.md",
+      "lockedInfra": "L1",
+      "lockedRuntime": "R1_DOTNET_8",
+      "installedRuntimes": ["dotnet 8.0.428", "node v20.20.2 / npm 10.8.2", "PostgreSQL 16.16 (wms_demo_db @ 127.0.0.1:5432)"]
+    },
+    "P1-DEMO-G2": {
+      "status": "COMPLETED",
+      "owner": "boss+backend+frontend+tester",
+      "openedAt": "2026-11-26T19:52:00+07:00",
+      "completedAt": "2026-11-26T20:26:00+07:00",
+      "qcReportPath": "05_QC_REPORTS/P1_DEMO_STAGE2_QC_REPORT.md"
+    },
+    "P1-DEMO-G3": {
+      "status": "TESTING",
+      "owner": "boss+backend+frontend+tester",
+      "openedAt": "2026-11-26T20:26:00+07:00"
+    },
+    "P1-DEMO-G4": {
+      "status": "COMPLETED",
+      "owner": "boss+tester",
+      "openedAt": "2026-11-26T20:39:00+07:00",
+      "completedAt": "2026-11-26T20:57:30+07:00"
+    },
+    "P1-V2-07DB": {
+      "status": "COMPLETED",
+      "owner": "boss+parallel-subagents",
+      "decisionRef": "DEC-25 (v1.4.4)",
+      "openedAt": "2026-11-26T23:00:00+07:00",
+      "completedAt": "2026-11-27T01:18:30+07:00",
+      "unitTestsPassed": "160/160",
+      "qaStatus": "DEFERRED_PER_OWNER"
+    }
   },
-  "openBugs": []
+  "openBugs": [],
+  "openIncidents": [],
+  "resolvedIncidents": [
+    {
+      "incidentId": "INC-P0-001",
+      "severity": "Critical",
+      "title": "Header-Formula-Data Conflict on Spare H2.xlsx AB/AC (HALT) & Spare H1.xlsx AC/AD Verified CLEAN",
+      "status": "RESOLVED",
+      "openedAt": "2026-11-25T21:22:00+07:00",
+      "passRevokedAt": "2026-11-25T22:20:00+07:00",
+      "resolvedAt": "2026-11-26T14:07:00+07:00",
+      "resolvedBy": "DEC-23"
+    }
+  ]
 }

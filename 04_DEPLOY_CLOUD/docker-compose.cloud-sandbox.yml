@@ -1,0 +1,46 @@
+# Docker Compose 24/7 Sandbox Stack (dùng cho VPS Linux / Windows có Docker)
+# Chạy từ thư mục gốc dự án:
+#   docker compose -f 04_DEPLOY_CLOUD/docker-compose.cloud-sandbox.yml up -d --build
+# Sau khi khách test xong 5-7 ngày, xóa sạch bằng:
+#   docker compose -f 04_DEPLOY_CLOUD/docker-compose.cloud-sandbox.yml down -v
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: wms_cloud_sandbox_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: wms_sandbox_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${WMS_SANDBOX_DB_PASSWORD:-wms_sandbox_2026_change_me}
+      TZ: Asia/Ho_Chi_Minh
+    volumes:
+      - wms_sandbox_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d wms_sandbox_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  wms-api:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    container_name: wms_cloud_sandbox_app
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${WMS_PUBLIC_PORT:-8080}:5000"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      PORT: "5000"
+      TZ: Asia/Ho_Chi_Minh
+      WMS_AUTO_INIT_DB: "true"
+      WMS_AUTO_SEED_DEMO: "true"
+      DATABASE_URL: "postgresql://postgres:${WMS_SANDBOX_DB_PASSWORD:-wms_sandbox_2026_change_me}@postgres:5432/wms_sandbox_db?sslmode=disable"
+      Jwt__SecretKey: "${WMS_JWT_SECRET:-WMS_SANDBOX_2026_SUPER_SECRET_KEY_MIN_32_CHARS}"
+
+volumes:
+  wms_sandbox_pgdata:

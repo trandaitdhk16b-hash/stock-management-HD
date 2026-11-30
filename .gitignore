@@ -27,6 +27,8 @@
 *.backup
 *.dump
 *.sql
+!02_DATABASE/migrations/*.sql
+!02_DATABASE/seed_demo/*.sql
 *.sqlite
 *.sqlite3
 *.db
@@ -83,3 +85,4 @@ build/
 out/
 bin/
 obj/
+*.tsbuildinfo

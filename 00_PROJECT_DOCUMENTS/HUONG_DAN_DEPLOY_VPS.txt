@@ -1,0 +1,192 @@
+================================================================================
+        BÁO CÁO PHƯƠNG ÁN & HƯỚNG DẪN DEPLOY PHẦN MỀM WMS LÊN VPS 24/7
+================================================================================
+Dự án      : WMS (HTMV1 & HTMV2) — .NET 8 + React + PostgreSQL 16
+Ngày lập   : 28/11/2026
+Trạng thái : BÁO CÁO ĐỀ XUẤT (Chưa triển khai lên VPS)
+Mục tiêu   : Web + Database chạy 24/7 ngay cả khi máy tính cá nhân tắt hẳn;
+             sửa & test tại localhost:5000, duyệt OK mới đẩy sang VPS để khách
+             chỉ cần bấm F5 là nhận bản mới ngay.
+
+================================================================================
+1. NÊN CHỌN HỆ ĐIỀU HÀNH NÀO TRÊN VPS: UBUNTU HAY WINDOWS?
+================================================================================
+
+A. UBUNTU 22.04 LTS HOẶC 24.04 LTS (KHUYÊN DÙNG SỐ 1)
+--------------------------------------------------------------------------------
+- Tốn cực ít RAM nền (~250 MB) -> VPS 2 vCPU / 2 GB RAM / 20 GB SSD chạy rất mượt.
+- Miễn phí bản quyền hệ điều hành.
+- Chạy Docker gốc (Linux container) -> CHỈ CẦN CÀI DUY NHẤT DOCKER, không phải
+  cài lẻ .NET SDK, Node.js hay PostgreSQL lên VPS.
+- Khi đẩy bản cập nhật mới từ máy bạn lên VPS: mất ~5–10 giây, KHÔNG bị lỗi khóa
+  file .dll như trên Windows.
+- Bảo mật gọn: tường lửa UFW + tự động cấp chứng chỉ HTTPS (SSL) miễn phí.
+
+B. WINDOWS SERVER (VẪN CHẠY ĐƯỢC 100%, NHƯNG NẶNG HƠN)
+--------------------------------------------------------------------------------
+- Phần mềm vốn đang chạy trên Windows nên vẫn chạy được bình thường.
+- Nhược điểm: riêng Windows Server đã chiếm ~1.5 – 2 GB RAM nên cần VPS tối
+  thiểu 2 vCPU / 4 GB RAM / 40 GB SSD.
+- Phải cài thủ công 4 thành phần: ASP.NET Core 8.0 Runtime, PostgreSQL 16,
+  NSSM (chạy Windows Service 24/7) và IIS/Caddy.
+- Dễ bị khóa file .dll lúc cập nhật & hay bị Windows Update tự khởi động lại.
+
+>>> KHUYẾN NGHỊ:
+- Nếu trang quản trị VPS cho phép bấm Rebuild / Reinstall OS: hãy cài Ubuntu
+  24.04 LTS (hoặc 22.04 LTS).
+- Nếu VPS đã có sẵn Windows Server và không đổi được: dùng theo Mục 4 bên dưới.
+
+================================================================================
+2. KIẾN TRÚC DEPLOY CHUẨN TRÊN VPS UBUNTU (DOCKER COMPOSE — 3 CONTAINER)
+================================================================================
+
+   Người test (Internet)
+           |
+           | HTTP / HTTPS (Cổng 80 / 443)
+           v
+   +---------------------------------------------------------------+
+   | Container 1: wms-proxy (Caddy / Nginx)                        |
+   | - Tự động cấp SSL HTTPS nếu có tên miền                       |
+   | - Thêm Cache-Control: no-cache cho index.html (F5 ăn ngay)    |
+   +-------------------------------+-------------------------------+
+                                   | (Mạng nội bộ Docker)
+                                   v
+   +---------------------------------------------------------------+
+   | Container 2: wms-app (.NET 8 API + React wwwroot)             |
+   | - Phục vụ API /api/v1/* và Giao diện Web cùng 1 cổng 8080     |
+   | - Tự động khởi động lại nếu VPS reboot (unless-stopped)       |
+   +-------------------------------+-------------------------------+
+                                   | (Mạng nội bộ Docker)
+                                   v
+   +---------------------------------------------------------------+
+   | Container 3: wms-db (PostgreSQL 16 + pg_trgm)                 |
+   | - KHÔNG MỞ CỔNG 5432 RA INTERNET (chỉ nói chuyện nội bộ)      |
+   | - Dữ liệu lưu bền vững trên Docker Volume (pgdata)            |
+   +---------------------------------------------------------------+
+
+YÊU CẦU BẢO MẬT BẮT BUỘC KHI ĐƯA LÊN VPS CÔNG CỘNG:
+1. Tuyệt đối KHÔNG mở cổng 5432 (PostgreSQL) ra bên ngoài Internet.
+2. Bật tường lửa UFW chỉ mở đúng 3 cổng: 22 (SSH), 80 (HTTP), 443 (HTTPS).
+3. Đổi mật khẩu PostgreSQL, tạo JWT_SECRET mới (khác bản local) và đổi mật khẩu
+   tài khoản admin_demo trước khi gửi link cho khách.
+4. Cấu hình no-cache cho index.html để khi cập nhật, khách chỉ cần bấm F5 thường
+   là thấy giao diện mới 100% (không cần nhớ Ctrl+F5).
+
+================================================================================
+3. HƯỚNG DẪN & CÁC LỆNH CÀI ĐẶT TRÊN VPS UBUNTU 22.04 / 24.04 (KHUYÊN DÙNG)
+================================================================================
+(Lưu ý: Dùng Docker nên KHÔNG cần cài .NET SDK, Node.js hay PostgreSQL lẻ.)
+
+--- BƯỚC 1: Kết nối SSH vào VPS & cập nhật hệ thống ---
+ssh root@<IP_VPS_CUA_BAN>
+
+apt update && apt upgrade -y
+apt install -y curl git ufw ca-certificates gnupg
+
+--- BƯỚC 2: Bật tường lửa UFW (chỉ mở SSH, HTTP, HTTPS) ---
+ufw allow 22/tcp
+ufw allow 80/tcp
+ufw allow 443/tcp
+ufw --force enable
+ufw status
+
+--- BƯỚC 3: Cài Docker & Docker Compose Plugin ---
+curl -fsSL https://get.docker.com | sh
+systemctl enable --now docker
+
+# Kiểm tra cài đặt thành công:
+docker --version
+docker compose version
+
+--- BƯỚC 4: Tạo thư mục chứa ứng dụng trên VPS ---
+mkdir -p /opt/wms-app
+
+--- BƯỚC 5: Đẩy bộ file Deploy từ máy Windows lên VPS & khởi chạy ---
+(Sau khi bạn duyệt, sẽ tạo sẵn Dockerfile, docker-compose.yml, .env.production
+và script deploy-vps.ps1 trên máy bạn.)
+
+# Trên VPS, sau khi đã copy bộ file lên /opt/wms-app:
+cd /opt/wms-app
+docker compose up -d --build
+
+# Kiểm tra trạng thái container & health check:
+docker compose ps
+curl http://127.0.0.1:8080/api/v1/health
+
+--- BƯỚC 6: Nạp dữ liệu chuẩn (14.434 mã vật tư) lên DB của VPS ---
+# Copy file dump SQL từ máy Windows lên /opt/wms-app/wms_dump.sql, sau đó chạy:
+docker exec -i wms-db psql -U postgres -d wms_prod_db < /opt/wms-app/wms_dump.sql
+
+# Kiểm tra số dòng đã lên đủ:
+docker exec -i wms-db psql -U postgres -d wms_prod_db -c "SELECT count(*) FROM materials;"
+
+--- BƯỚC 7: Cách truy cập Link sau khi Deploy xong ---
+- Trường hợp 1 (Chưa có tên miền riêng):
+  Truy cập thẳng qua http://<IP_VPS>
+  (Hoặc gắn Cloudflare Named Tunnel miễn phí để có link https:// cố định).
+- Trường hợp 2 (Có tên miền riêng, vd wms.congty.vn trỏ DNS A -> <IP_VPS>):
+  Container Caddy sẽ tự động xin chứng chỉ SSL Let's Encrypt miễn phí
+  -> Truy cập https://wms.congty.vn có ổ khóa xanh 24/7.
+
+================================================================================
+4. NHÁNH THAY THẾ: NẾU VPS ĐANG CÀI SẴN WINDOWS SERVER (KHÔNG ĐỔI SANG UBUNTU)
+================================================================================
+
+Các phần mềm cần cài trên VPS Windows Server (không cần Node.js, không cần SDK):
+1. ASP.NET Core 8.0 Runtime (Hosting Bundle x64)
+   Link tải: https://dotnet.microsoft.com/en-us/download/dotnet/8.0
+2. PostgreSQL 16 (Windows x64)
+   Link tải: https://www.enterprisedb.com/downloads/postgres-postgresql-downloads
+   (Khi cài đặt nhớ mật khẩu user postgres và để cổng mặc định 5432 chỉ nghe 127.0.0.1)
+3. NSSM (Non-Sucking Service Manager) — chạy WmsDemo.Api.dll thành Windows Service
+   để web tự chạy 24/7 kể cả khi đóng cửa sổ Remote Desktop (RDP).
+   Link tải: https://nssm.cc/download
+
+Các lệnh cấu hình nhanh trên PowerShell (Run as Administrator) của VPS Windows:
+
+# 1. Tạo Database wms_prod_db và nạp file dump SQL từ máy bạn:
+& "C:\Program Files\PostgreSQL\16\bin\createdb.exe" -U postgres wms_prod_db
+& "C:\Program Files\PostgreSQL\16\bin\psql.exe" -U postgres -d wms_prod_db -f "C:\wms-app\wms_dump.sql"
+
+# 2. Đăng ký WmsDemo.Api.dll chạy nền 24/7 bằng NSSM:
+nssm install WmsDemoApi "C:\Program Files\dotnet\dotnet.exe" "C:\wms-app\WmsDemo.Api.dll"
+nssm set WmsDemoApi AppDirectory "C:\wms-app"
+nssm set WmsDemoApi AppEnvironmentExtra "ASPNETCORE_URLS=http://0.0.0.0:80" "ConnectionStrings__DefaultConnection=Host=127.0.0.1;Port=5432;Database=wms_prod_db;Username=postgres;Password=<MAT_KHAU_MOI>"
+nssm start WmsDemoApi
+
+# 3. Mở Windows Firewall cho cổng 80 (tuyệt đối KHÔNG mở cổng 5432 ra ngoài):
+New-NetFirewallRule -DisplayName "WMS HTTP 80" -Direction Inbound -Protocol TCP -LocalPort 80 -Action Allow
+
+# 4. Kiểm tra chạy thành công:
+Invoke-RestMethod http://127.0.0.1/api/v1/health
+
+================================================================================
+5. QUY TRÌNH CẬP NHẬT HẰNG NGÀY (KHỚP Ý BẠN: 5000 LOCAL -> VPS KHÁCH TEST)
+================================================================================
+
+1. Khi có lỗi hoặc yêu cầu mới:
+   - Sửa code, chạy unit test và build trên cổng 5000 (http://localhost:5000)
+     ngay trên máy tính của bạn.
+   - Trong lúc sửa & test trên máy bạn, VPS của khách KHÔNG bị ảnh hưởng gì.
+
+2. Khi bạn kiểm tra trên localhost:5000 thấy OK 100%:
+   - Chạy 1 lệnh đẩy bản mới lên VPS (script deploy-vps.ps1) với 2 chế độ rõ ràng:
+     + CHẾ ĐỘ A (Chỉ cập nhật Code + Giao diện + migration thêm cột/bảng):
+       -> GIỮ NGUYÊN 100% dữ liệu khách đang test trên VPS.
+     + CHẾ ĐỘ B (Cập nhật Code + Đồng bộ ghi đè toàn bộ DB từ local lên VPS):
+       -> Dùng khi bạn vừa Import lại bộ file Excel chuẩn mới trên máy bạn.
+   - Thời gian cập nhật trên VPS: ~5–10 giây.
+   - Khách đang mở link VPS chỉ cần bấm F5 là nhận bản mới nhất.
+   - Tắt máy tính cá nhân của bạn đi, link VPS vẫn chạy 24/7 bình thường.
+
+================================================================================
+6. CẦN BẠN XÁC NHẬN TRƯỚC KHI CHUẨN BỊ BỘ FILE DEPLOY
+================================================================================
+1. VPS của bạn hiện đang cài Ubuntu (phiên bản mấy?) hay Windows Server?
+2. Cấu hình VPS bao nhiêu vCPU / RAM / SSD?
+3. Bạn đã có tên miền riêng chưa (vd wms.congty.vn) hay trước mắt truy cập
+   trực tiếp qua địa chỉ IP của VPS?
+
+Sau khi bạn chốt 3 thông tin trên, hệ thống sẽ tạo sẵn trọn bộ file deploy
+(Dockerfile, docker-compose.yml, cấu hình no-cache và script deploy-vps.ps1).
+================================================================================

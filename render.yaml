@@ -1,0 +1,35 @@
+# Render.com Blueprint — 1-Click 24/7 Cloud Sandbox Deployment (WMS HTMV1 & HTMV2)
+# Deploy at: https://dashboard.render.com -> New -> Blueprint -> Connect your private GitHub repo
+
+databases:
+  - name: wms-sandbox-db
+    databaseName: wms_sandbox_db
+    user: wms_sandbox_user
+    plan: free
+    region: singapore
+    postgresMajorVersion: "16"
+
+services:
+  - type: web
+    name: wms-demo-sandbox
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    region: singapore
+    plan: starter # Starter ($7/tháng, ~175k) chạy 24/7 không ngủ; đổi thành 'free' nếu muốn 0đ (ngủ sau 15 phút không dùng)
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: TZ
+        value: Asia/Ho_Chi_Minh
+      - key: WMS_AUTO_INIT_DB
+        value: "true"
+      - key: WMS_AUTO_SEED_DEMO
+        value: "true"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: wms-sandbox-db
+          property: connectionString
+      - key: Jwt__SecretKey
+        generateValue: true

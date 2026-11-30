@@ -1,0 +1,29 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body {
+    background-color: #0B1220;
+    color: #F1F5F9;
+    font-family: 'Be Vietnam Pro', 'Inter', 'Segoe UI', system-ui, -apple-system, Roboto, Arial, sans-serif;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #2A3F66 #090F1C;
+  }
+}
+
+/* Bảo toàn khoảng trắng đầu/cuối, nhiều dấu cách giữa và xuống dòng cho raw_code */
+.wms-raw-code {
+  font-family: 'Cascadia Mono', Consolas, ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  white-space: pre;
+}
+
+.wms-tabular {
+  font-family: 'Be Vietnam Pro', 'Inter', 'Segoe UI', system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}

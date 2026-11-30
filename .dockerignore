@@ -1,0 +1,20 @@
+# Exclude local dev build artifacts, git metadata, and private factory Excel/DB snapshots
+.git
+.gitignore
+.vs
+.vscode
+**/.DS_Store
+**/bin
+**/obj
+**/node_modules
+01_SOURCE_CODE/frontend/dist
+01_SOURCE_CODE/backend/WmsDemo.Api/wwwroot
+01_SOURCE_CODE/backend/WmsDemo.Tests
+00_PROJECT_DOCUMENTS
+03_EXCEL_DATA
+05_QC_REPORTS
+06_CHECKPOINTS
+07_DATABASE_UD
+*.log
+*.sql.bak
+*.zip
