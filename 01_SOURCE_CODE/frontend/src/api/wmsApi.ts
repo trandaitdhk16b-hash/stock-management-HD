@@ -707,6 +707,14 @@ export const wmsApi = {
     });
   },
 
+  deleteDailyTask(taskId: number, reason?: string): Promise<{ deleted: boolean; task_id: number }> {
+    const qs = buildQuery({ reason: reason?.trim() || undefined });
+    return apiRequest<{ deleted: boolean; task_id: number }>(
+      `/api/v1/daily-tasks/${encodeURIComponent(String(taskId))}${qs}`,
+      { method: 'DELETE' },
+    );
+  },
+
   /* === WORKSHOPS (BS, PS, ASS, QC, ME...) === */
   async getWorkshops(): Promise<WorkshopDto[]> {
     const raw = await apiRequest<unknown>('/api/v1/workshops');
@@ -844,6 +852,49 @@ export const wmsApi = {
     const suffix = scope === 'H1' ? '_H1' : scope === 'H2' ? '_H2' : '_H1_H2';
     const fallback = `DANH_SACH_BO_SUNG_MIN_MAX${suffix}_${new Date().toISOString().slice(0, 10)}.xlsx`;
     return apiDownload(`/api/v1/reports/pending-minmax/export-xlsx${qs}`, fallback);
+  },
+
+  exportDailyTasksXlsx(params?: {
+    user_id?: string;
+    from_date?: string;
+    to_date?: string;
+    warehouse?: WarehouseFilter;
+    schedule_status?: string;
+    q?: string;
+  }): Promise<{ blob: Blob; filename: string }> {
+    const scope = params?.warehouse ?? 'ALL';
+    const qs = buildQuery({
+      user_id: params?.user_id || undefined,
+      from_date: params?.from_date || undefined,
+      to_date: params?.to_date || undefined,
+      warehouse: scope,
+      schedule_status:
+        params?.schedule_status && params.schedule_status !== 'ALL'
+          ? params.schedule_status
+          : undefined,
+      q: params?.q || undefined,
+    });
+    const fallback = `BAO_CAO_CONG_VIEC_NHAN_SU_${new Date().toISOString().slice(0, 10)}.xlsx`;
+    return apiDownload(`/api/v1/reports/daily-tasks/export-xlsx${qs}`, fallback);
+  },
+
+  exportAuditLogsXlsx(params?: {
+    action?: string;
+    q?: string;
+    warehouse?: WarehouseFilter;
+    from_date?: string;
+    to_date?: string;
+  }): Promise<{ blob: Blob; filename: string }> {
+    const scope = params?.warehouse ?? 'ALL';
+    const qs = buildQuery({
+      action: params?.action || undefined,
+      q: params?.q || undefined,
+      warehouse: scope,
+      from_date: params?.from_date || undefined,
+      to_date: params?.to_date || undefined,
+    });
+    const fallback = `NHAT_KY_THAO_TAC_KHO_${new Date().toISOString().slice(0, 10)}.xlsx`;
+    return apiDownload(`/api/v1/reports/audit-logs/export-xlsx${qs}`, fallback);
   },
 
   getPurchaseOrderPreview(

@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   CopyCheck,
   Database,
+  Download,
   ExternalLink,
   Gauge,
   GitMerge,
@@ -17,6 +18,7 @@ import {
   Search,
   Tag,
 } from 'lucide-react';
+import { triggerBlobDownload } from '../api/client';
 import { wmsApi } from '../api/wmsApi';
 import {
   AUDIT_ACTION_FILTER_OPTIONS,
@@ -415,9 +417,33 @@ export function ApprovalsPage() {
     message: string;
   } | null>(null);
 
-  // Tab 4: Audit Log date range filters (YYYY-MM-DD)
+  // Tab 4: Audit Log date range filters (YYYY-MM-DD) & Excel export
   const [auditFromDate, setAuditFromDate] = useState('');
   const [auditToDate, setAuditToDate] = useState('');
+  const [exportingAudit, setExportingAudit] = useState(false);
+
+  const handleExportAuditXlsx = async () => {
+    setExportingAudit(true);
+    try {
+      const { blob, filename } = await wmsApi.exportAuditLogsXlsx({
+        action: actionFilter.trim() || undefined,
+        q: debouncedQ || undefined,
+        warehouse: selectedWarehouse,
+        from_date: auditFromDate || undefined,
+        to_date: auditToDate || undefined,
+      });
+      triggerBlobDownload(blob, filename);
+      pushToast('success', 'Đã xuất Excel Nhật ký thao tác', `File: ${filename}`);
+    } catch (err) {
+      pushToast(
+        'error',
+        'Xuất Excel Nhật ký thao tác thất bại',
+        err instanceof Error ? err.message : undefined,
+      );
+    } finally {
+      setExportingAudit(false);
+    }
+  };
 
   const applyAuditDatePreset = (preset: 'today' | '7days' | 'month' | 'clear') => {
     if (preset === 'clear') {
@@ -1224,22 +1250,34 @@ export function ApprovalsPage() {
                 title="Đến ngày"
               />
             </div>
-            <div className="flex flex-wrap items-center gap-1.5 md:col-span-12">
-              <span className="text-[11px] text-[#64748B]">Chọn nhanh khoảng ngày:</span>
-              <Button size="sm" variant="secondary" onClick={() => applyAuditDatePreset('today')}>
-                Hôm nay
-              </Button>
-              <Button size="sm" variant="secondary" onClick={() => applyAuditDatePreset('7days')}>
-                7 ngày qua
-              </Button>
-              <Button size="sm" variant="secondary" onClick={() => applyAuditDatePreset('month')}>
-                Tháng này
-              </Button>
-              {(auditFromDate || auditToDate) && (
-                <Button size="sm" variant="ghost" onClick={() => applyAuditDatePreset('clear')}>
-                  Xóa lọc ngày
+            <div className="flex flex-wrap items-center justify-between gap-2 md:col-span-12">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] text-[#64748B]">Chọn nhanh khoảng ngày:</span>
+                <Button size="sm" variant="secondary" onClick={() => applyAuditDatePreset('today')}>
+                  Hôm nay
                 </Button>
-              )}
+                <Button size="sm" variant="secondary" onClick={() => applyAuditDatePreset('7days')}>
+                  7 ngày qua
+                </Button>
+                <Button size="sm" variant="secondary" onClick={() => applyAuditDatePreset('month')}>
+                  Tháng này
+                </Button>
+                {(auditFromDate || auditToDate) && (
+                  <Button size="sm" variant="ghost" onClick={() => applyAuditDatePreset('clear')}>
+                    Xóa lọc ngày
+                  </Button>
+                )}
+              </div>
+              <Button
+                size="sm"
+                variant="secondary"
+                loading={exportingAudit}
+                onClick={() => void handleExportAuditXlsx()}
+                icon={<Download className="h-3.5 w-3.5" />}
+                title="Xuất Excel Nhật ký thao tác theo bộ lọc hiện tại"
+              >
+                Xuất Excel Nhật ký
+              </Button>
             </div>
           </>
         )}

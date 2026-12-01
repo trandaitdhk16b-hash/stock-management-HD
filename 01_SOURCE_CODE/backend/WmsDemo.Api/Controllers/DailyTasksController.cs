@@ -93,4 +93,35 @@ public sealed class DailyTasksController(DailyTasksRepository repo) : Controller
             return StatusCode(ex.HttpStatus, new ApiErrorResponse(ex.ErrorCode, ex.Message));
         }
     }
+
+    [HttpDelete("{task_id:long}")]
+    public async Task<IActionResult> DeleteTask(
+        [FromRoute(Name = "task_id")] long taskId,
+        [FromQuery] string? reason = null,
+        CancellationToken ct = default)
+    {
+        CallerIdentity? caller = User.ToCallerIdentity();
+        if (caller is null)
+        {
+            return Unauthorized(new ApiErrorResponse(ErrorCodes.ErrUnauthorized, "Token không hợp lệ."));
+        }
+
+        if (!RbacPolicy.IsAdmin(caller.Role))
+        {
+            return StatusCode(StatusCodes.Status403Forbidden,
+                new ApiErrorResponse(ErrorCodes.ErrForbiddenAdminOnly, "Chỉ Quản trị viên mới được phép xóa công việc hàng ngày."));
+        }
+
+        try
+        {
+            bool deleted = await repo.DeleteTaskAsync(taskId, caller.UserId, true, reason, ct);
+            return deleted
+                ? Ok(new { deleted = true, task_id = taskId })
+                : NotFound(new ApiErrorResponse(ErrorCodes.ErrNotFound, $"Không tìm thấy đầu việc #{taskId}."));
+        }
+        catch (BusinessRuleException ex)
+        {
+            return StatusCode(ex.HttpStatus, new ApiErrorResponse(ex.ErrorCode, ex.Message));
+        }
+    }
 }

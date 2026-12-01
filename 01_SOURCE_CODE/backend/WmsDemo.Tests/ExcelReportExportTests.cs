@@ -290,4 +290,75 @@ public sealed class ExcelReportExportTests
         Assert.Equal("0", cells["K6"].CellValue!.Text); // ExistingMinQty = 0 preserved
         Assert.Equal(string.Empty, cells["L6"].InlineString!.Text!.Text); // Missing Max highlighted blank
     }
+
+    [Fact]
+    public void BuildDailyTasksWorkbook_IncludesStaffKpiSummaryAndPassesOpenXmlValidation()
+    {
+        var uid = Guid.NewGuid();
+        var now = new DateTimeOffset(2026, 12, 1, 7, 0, 0, TimeSpan.Zero);
+        var items = new List<StaffDailyTaskDto>
+        {
+            new(
+                TaskId: 1, WorkDate: "2026-12-01", AssignedUserId: uid,
+                AssignedUsername: "nv_kho1", AssignedFullName: "Nguyễn Văn A", AssignedRole: "STAFF",
+                Title: "Kiểm kê kệ A1-A5", Description: "Đối chiếu tồn thực tế",
+                WarehouseScope: "H1", WorkshopCode: "BS", Deadline: now.AddHours(2),
+                Status: "COMPLETED", ScheduleStatus: "ON_TIME",
+                ResultNote: "Khớp 100%", CompletedAt: now.AddHours(1), IsLocked: true,
+                CreatedByUserId: uid, CreatedByName: "Quản trị", CreatedAt: now, UpdatedAt: now)
+        };
+        var summary = new StaffDailyTaskSummaryDto(1, 1, 0, 0, 0);
+        var stats = new List<StaffTaskPerfStatDto>
+        {
+            new(uid, "nv_kho1", "Nguyễn Văn A", "STAFF", 1, 1, 0, 0, 0)
+        };
+
+        byte[] bytes = ExcelReportExportEngine.BuildDailyTasksWorkbook(
+            items, stats, summary, "Quản trị", "2026-12-01 → 2026-12-31", "H1", now);
+
+        using var ms = new MemoryStream(bytes);
+        using var doc = SpreadsheetDocument.Open(ms, false);
+        Assert.Empty(new OpenXmlValidator().Validate(doc).ToList());
+        Sheet sheet = doc.WorkbookPart!.Workbook.Sheets!.Elements<Sheet>().Single();
+        Assert.Equal("CONG VIEC NHAN SU", sheet.Name!.Value);
+
+        var wsPart = (WorksheetPart)doc.WorkbookPart.GetPartById(sheet.Id!);
+        var cells = wsPart.Worksheet.Descendants<Cell>().ToDictionary(c => c.CellReference!.Value!, c => c);
+        Assert.Equal("Hoàn thành đúng hạn", cells["I6"].InlineString!.Text!.Text);
+        Assert.Equal("Đã khóa chốt", cells["K6"].InlineString!.Text!.Text);
+        Assert.Equal("BẢNG TỔNG HỢP TIẾN ĐỘ THEO TỪNG NHÂN SỰ", cells["A9"].InlineString!.Text!.Text);
+    }
+
+    [Fact]
+    public void BuildAuditLogsWorkbook_TranslatesActionsAndDiffsToVietnameseAndPassesOpenXmlValidation()
+    {
+        var now = new DateTimeOffset(2026, 12, 1, 7, 0, 0, TimeSpan.Zero);
+        using var beforeDoc = System.Text.Json.JsonDocument.Parse("""{"ton_kho_h1":2,"min_qty":1}""");
+        using var afterDoc = System.Text.Json.JsonDocument.Parse("""{"ton_kho_h1":5,"min_qty":1}""");
+
+        var items = new List<AuditLogItemDto>
+        {
+            new(
+                AuditId: Guid.NewGuid(), PlantCode: "H1",
+                EntityTable: "warehouse_h1_stock", EntityId: "05-03-127",
+                ActionCode: "UPDATE_WAREHOUSE_H1",
+                BeforeDataJson: beforeDoc.RootElement.Clone(),
+                AfterDataJson: afterDoc.RootElement.Clone(),
+                ActorUsername: "admin_demo", ActorRole: "ADMIN",
+                Reason: "Kiểm kê thực tế", CreatedAt: now)
+        };
+
+        byte[] bytes = ExcelReportExportEngine.BuildAuditLogsWorkbook(items, "Quản trị", "Kho H1", now);
+
+        using var ms = new MemoryStream(bytes);
+        using var doc = SpreadsheetDocument.Open(ms, false);
+        Assert.Empty(new OpenXmlValidator().Validate(doc).ToList());
+        Sheet sheet = doc.WorkbookPart!.Workbook.Sheets!.Elements<Sheet>().Single();
+        Assert.Equal("NHAT KY THAO TAC", sheet.Name!.Value);
+
+        var wsPart = (WorksheetPart)doc.WorkbookPart.GetPartById(sheet.Id!);
+        var cells = wsPart.Worksheet.Descendants<Cell>().ToDictionary(c => c.CellReference!.Value!, c => c);
+        Assert.Equal("Cập nhật tồn Kho H1", cells["F6"].InlineString!.Text!.Text);
+        Assert.Contains("Tồn H1: 2 → 5", cells["G6"].InlineString!.Text!.Text);
+    }
 }

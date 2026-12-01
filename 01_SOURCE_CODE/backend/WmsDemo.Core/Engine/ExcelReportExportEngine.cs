@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Spreadsheet;
@@ -1067,6 +1068,463 @@ public static class ExcelReportExportEngine
         }
 
         return ms.ToArray();
+    }
+
+    public static byte[] BuildDailyTasksWorkbook(
+        IReadOnlyList<StaffDailyTaskDto> items,
+        IReadOnlyList<StaffTaskPerfStatDto> staffStats,
+        StaffDailyTaskSummaryDto summary,
+        string exportedBy,
+        string dateRangeLabel,
+        string warehouseScope,
+        DateTimeOffset exportedAtUtc)
+    {
+        string scope = NormalizeWarehouseScope(warehouseScope);
+        DateTimeOffset vnTime = exportedAtUtc.ToOffset(VietnamUtcOffset);
+        const string sheetName = "CONG VIEC NHAN SU";
+        const int totalCols = 11; // A..K
+
+        using var ms = new MemoryStream();
+        using (var doc = SpreadsheetDocument.Create(ms, SpreadsheetDocumentType.Workbook, true))
+        {
+            WorkbookPart wbPart = doc.AddWorkbookPart();
+            wbPart.Workbook = new Workbook();
+
+            WorkbookStylesPart stylesPart = wbPart.AddNewPart<WorkbookStylesPart>();
+            stylesPart.Stylesheet = BuildStylesheet();
+            stylesPart.Stylesheet.Save();
+
+            WorksheetPart wsPart = wbPart.AddNewPart<WorksheetPart>();
+            var sheetData = new SheetData();
+            var mergeCells = new MergeCells();
+
+            double[] colWidths =
+            [
+                0,
+                7,   // A: STT
+                13,  // B: Ngày làm việc
+                22,  // C: Nhân sự phụ trách
+                34,  // D: Nội dung công việc
+                28,  // E: Chi tiết thực hiện
+                12,  // F: Phạm vi kho
+                12,  // G: Phân xưởng
+                18,  // H: Hạn hoàn thành
+                18,  // I: Đánh giá tiến độ
+                30,  // J: Kết quả thực hiện
+                14,  // K: Trạng thái khóa
+            ];
+
+            string scopeTitle = scope switch
+            {
+                "H1" => "KHO H1 (HTMV1)",
+                "H2" => "KHO H2 (HTMV2)",
+                _ => "KHO H1 & H2"
+            };
+            sheetData.AppendChild(BuildMergedBannerRow(
+                1, totalCols,
+                $"BÁO CÁO QUẢN LÝ CÔNG VIỆC NHÂN SỰ KHO — {scopeTitle}",
+                StyleTitleBanner, 32));
+            mergeCells.AppendChild(new MergeCell { Reference = "A1:K1" });
+
+            string subtitle =
+                $"Ngày xuất: {vnTime:dd/MM/yyyy HH:mm}   |   Người xuất: {exportedBy}   |   Kỳ báo cáo: {dateRangeLabel}   |   Tổng: {summary.Total} việc (Đúng hạn: {summary.OnTimeCount} • Chậm: {summary.CompletedLateCount} • Đang làm: {summary.InProgressCount} • Quá hạn: {summary.OverdueCount})";
+            sheetData.AppendChild(BuildMergedBannerRow(2, totalCols, subtitle, StyleSubtitle, 22));
+            mergeCells.AppendChild(new MergeCell { Reference = "A2:K2" });
+
+            sheetData.AppendChild(new Row { RowIndex = 3, Height = 8, CustomHeight = true });
+
+            var groupRow = new Row { RowIndex = 4, Height = 25, CustomHeight = true };
+            for (int c = 1; c <= totalCols; c++)
+            {
+                uint st = c <= 5 ? StyleGroupGeneral : c <= 8 ? StyleGroupH1 : StyleGroupStatus;
+                string txt = c switch
+                {
+                    1 => "THÔNG TIN ĐẦU VIỆC & NHÂN SỰ PHỤ TRÁCH",
+                    6 => "PHẠM VI KHO, XƯỞNG & DEADLINE",
+                    9 => "TIẾN ĐỘ, KẾT QUẢ & CHỐT KHÓA",
+                    _ => string.Empty
+                };
+                groupRow.AppendChild(MakeTextCell(c, 4, txt, st));
+            }
+            sheetData.AppendChild(groupRow);
+            mergeCells.AppendChild(new MergeCell { Reference = "A4:E4" });
+            mergeCells.AppendChild(new MergeCell { Reference = "F4:H4" });
+            mergeCells.AppendChild(new MergeCell { Reference = "I4:K4" });
+
+            string[] headers =
+            [
+                "STT",
+                "Ngày\nlàm việc",
+                "Nhân sự\nphụ trách",
+                "Nội dung công việc",
+                "Chi tiết thực hiện",
+                "Phạm vi\nkho",
+                "Phân\nxưởng",
+                "Hạn hoàn thành",
+                "Đánh giá tiến độ",
+                "Kết quả thực hiện",
+                "Trạng thái\nkhóa"
+            ];
+            var headerRow = new Row { RowIndex = 5, Height = 30, CustomHeight = true };
+            for (int c = 1; c <= totalCols; c++)
+            {
+                uint st = c <= 5 ? StyleColHeaderGeneral : c <= 8 ? StyleColHeaderH1 : StyleColHeaderStatus;
+                headerRow.AppendChild(MakeTextCell(c, 5, headers[c - 1], st));
+            }
+            sheetData.AppendChild(headerRow);
+
+            uint firstDataRow = 6;
+            uint currentRow = firstDataRow;
+
+            for (int i = 0; i < items.Count; i++)
+            {
+                StaffDailyTaskDto t = items[i];
+                bool odd = (i % 2) == 1;
+                var (schedLabel, schedStyle) = t.ScheduleStatus switch
+                {
+                    "ON_TIME" => ("Hoàn thành đúng hạn", StyleStatusNormal),
+                    "COMPLETED_LATE" => ("Hoàn thành chậm", StyleStatusBelowMin),
+                    "OVERDUE" => ("Quá hạn chưa xong", StyleStatusOutOfStock),
+                    _ => ("Đang thực hiện", StyleStatusOverMax)
+                };
+
+                string whLabel = t.WarehouseScope switch
+                {
+                    "H1" => "Kho H1",
+                    "H2" => "Kho H2",
+                    _ => "H1 & H2"
+                };
+
+                int lines = Math.Max(
+                    1,
+                    Math.Max(
+                        Math.Max(EstimateLines(t.Title, 32), EstimateLines(t.Description, 26)),
+                        EstimateLines(t.ResultNote, 28)));
+                double rowHeight = Math.Max(22, Math.Min(64, lines * 15.5 + 6));
+                var row = new Row { RowIndex = currentRow, Height = rowHeight, CustomHeight = true };
+
+                row.AppendChild(MakeNumberCell(1, currentRow, i + 1, odd ? StyleIntCenterOdd : StyleIntCenterEven));
+                row.AppendChild(MakeTextCell(2, currentRow, t.WorkDate, odd ? StyleCenterOdd : StyleCenterEven));
+                row.AppendChild(MakeTextCell(3, currentRow, $"{t.AssignedFullName} ({t.AssignedUsername})", odd ? StyleLeftWrapOdd : StyleLeftWrapEven));
+                row.AppendChild(MakeTextCell(4, currentRow, t.Title, odd ? StyleLeftWrapOdd : StyleLeftWrapEven));
+                row.AppendChild(MakeTextCell(5, currentRow, t.Description ?? string.Empty, odd ? StyleLeftWrapOdd : StyleLeftWrapEven));
+                row.AppendChild(MakeTextCell(6, currentRow, whLabel, odd ? StyleCenterOdd : StyleCenterEven));
+                row.AppendChild(MakeTextCell(7, currentRow, t.WorkshopCode ?? "—", odd ? StyleCenterOdd : StyleCenterEven));
+                row.AppendChild(MakeTextCell(8, currentRow, FormatVnTime(t.Deadline), odd ? StyleCenterOdd : StyleCenterEven));
+                row.AppendChild(MakeTextCell(9, currentRow, schedLabel, schedStyle));
+                row.AppendChild(MakeTextCell(10, currentRow, t.ResultNote ?? string.Empty, odd ? StyleLeftWrapOdd : StyleLeftWrapEven));
+                row.AppendChild(MakeTextCell(11, currentRow, t.IsLocked ? "Đã khóa chốt" : "Đang mở", odd ? StyleCenterOdd : StyleCenterEven));
+
+                sheetData.AppendChild(row);
+                currentRow++;
+            }
+
+            uint lastDataRow = items.Count > 0 ? currentRow - 1 : firstDataRow;
+
+            uint footerRowIdx = items.Count > 0 ? currentRow : firstDataRow;
+            var footerRow = new Row { RowIndex = footerRowIdx, Height = 26, CustomHeight = true };
+            string footerText =
+                $"TỔNG CỘNG: {summary.Total} ĐẦU VIỆC  |  Đúng hạn: {summary.OnTimeCount}  •  Hoàn thành chậm: {summary.CompletedLateCount}  •  Đang thực hiện: {summary.InProgressCount}  •  Quá hạn: {summary.OverdueCount}";
+            for (int c = 1; c <= totalCols; c++)
+            {
+                footerRow.AppendChild(MakeTextCell(c, footerRowIdx, c == 1 ? footerText : string.Empty, StyleFooterLabel));
+            }
+            sheetData.AppendChild(footerRow);
+            mergeCells.AppendChild(new MergeCell { Reference = $"A{footerRowIdx}:K{footerRowIdx}" });
+            currentRow = footerRowIdx + 2;
+
+            if (staffStats.Count > 0)
+            {
+                var stBanner = new Row { RowIndex = currentRow, Height = 24, CustomHeight = true };
+                for (int c = 1; c <= 8; c++)
+                {
+                    stBanner.AppendChild(MakeTextCell(c, currentRow, c == 1 ? "BẢNG TỔNG HỢP TIẾN ĐỘ THEO TỪNG NHÂN SỰ" : string.Empty, StyleGroupH2));
+                }
+                sheetData.AppendChild(stBanner);
+                mergeCells.AppendChild(new MergeCell { Reference = $"A{currentRow}:H{currentRow}" });
+                currentRow++;
+
+                string[] stHeaders = ["STT", "Tài khoản", "Họ tên nhân sự", "Tổng việc", "Đúng hạn", "Hoàn thành chậm", "Đang làm", "Quá hạn"];
+                var stHeaderRow = new Row { RowIndex = currentRow, Height = 24, CustomHeight = true };
+                for (int c = 1; c <= 8; c++)
+                {
+                    stHeaderRow.AppendChild(MakeTextCell(c, currentRow, stHeaders[c - 1], StyleColHeaderH2));
+                }
+                sheetData.AppendChild(stHeaderRow);
+                currentRow++;
+
+                for (int i = 0; i < staffStats.Count; i++)
+                {
+                    StaffTaskPerfStatDto s = staffStats[i];
+                    bool odd = (i % 2) == 1;
+                    var sr = new Row { RowIndex = currentRow, Height = 22, CustomHeight = true };
+                    sr.AppendChild(MakeNumberCell(1, currentRow, i + 1, odd ? StyleIntCenterOdd : StyleIntCenterEven));
+                    sr.AppendChild(MakeTextCell(2, currentRow, s.Username, odd ? StyleCodeOdd : StyleCodeEven));
+                    sr.AppendChild(MakeTextCell(3, currentRow, s.FullName, odd ? StyleLeftWrapOdd : StyleLeftWrapEven));
+                    sr.AppendChild(MakeNumberCell(4, currentRow, s.Total, odd ? StyleNumTotalOdd : StyleNumTotalEven));
+                    sr.AppendChild(MakeNumberCell(5, currentRow, s.OnTimeCount, odd ? StyleNumSuccessOdd : StyleNumSuccessEven));
+                    sr.AppendChild(MakeNumberCell(6, currentRow, s.CompletedLateCount, odd ? StyleNumOrderOdd : StyleNumOrderEven));
+                    sr.AppendChild(MakeNumberCell(7, currentRow, s.InProgressCount, odd ? StyleNumH1Odd : StyleNumH1Even));
+                    sr.AppendChild(MakeNumberCell(8, currentRow, s.OverdueCount, odd ? StyleNumDangerOdd : StyleNumDangerEven));
+                    sheetData.AppendChild(sr);
+                    currentRow++;
+                }
+            }
+
+            FinalizeSingleSheetWorkbook(wbPart, wsPart, sheetData, colWidths, totalCols, sheetName, lastDataRow, items.Count > 0, mergeCells);
+        }
+
+        return ms.ToArray();
+    }
+
+    public static byte[] BuildAuditLogsWorkbook(
+        IReadOnlyList<AuditLogItemDto> items,
+        string exportedBy,
+        string filterDesc,
+        DateTimeOffset exportedAtUtc)
+    {
+        DateTimeOffset vnTime = exportedAtUtc.ToOffset(VietnamUtcOffset);
+        const string sheetName = "NHAT KY THAO TAC";
+        const int totalCols = 8; // A..H
+
+        using var ms = new MemoryStream();
+        using (var doc = SpreadsheetDocument.Create(ms, SpreadsheetDocumentType.Workbook, true))
+        {
+            WorkbookPart wbPart = doc.AddWorkbookPart();
+            wbPart.Workbook = new Workbook();
+
+            WorkbookStylesPart stylesPart = wbPart.AddNewPart<WorkbookStylesPart>();
+            stylesPart.Stylesheet = BuildStylesheet();
+            stylesPart.Stylesheet.Save();
+
+            WorksheetPart wsPart = wbPart.AddNewPart<WorksheetPart>();
+            var sheetData = new SheetData();
+            var mergeCells = new MergeCells();
+
+            double[] colWidths =
+            [
+                0,
+                7,   // A: STT
+                18,  // B: Thời điểm
+                18,  // C: Người thực hiện
+                12,  // D: Phạm vi kho
+                20,  // E: Đối tượng / Mã VT
+                24,  // F: Hành động nghiệp vụ
+                48,  // G: Chi tiết thay đổi (Trước -> Sau)
+                26,  // H: Lý do / Ghi chú
+            ];
+
+            sheetData.AppendChild(BuildMergedBannerRow(
+                1, totalCols,
+                "NHẬT KÝ THAO TÁC HỆ THỐNG KHO VẬT TƯ — HTMV1 & HTMV2",
+                StyleTitleBanner, 32));
+            mergeCells.AppendChild(new MergeCell { Reference = "A1:H1" });
+
+            string subtitle =
+                $"Ngày xuất: {vnTime:dd/MM/yyyy HH:mm}   |   Người xuất: {exportedBy}   |   Tổng bản ghi: {items.Count.ToString("N0", CultureInfo.InvariantCulture)}   |   Bộ lọc: {filterDesc}";
+            sheetData.AppendChild(BuildMergedBannerRow(2, totalCols, subtitle, StyleSubtitle, 21));
+            mergeCells.AppendChild(new MergeCell { Reference = "A2:H2" });
+
+            sheetData.AppendChild(new Row { RowIndex = 3, Height = 8, CustomHeight = true });
+            sheetData.AppendChild(new Row { RowIndex = 4, Height = 4, CustomHeight = true });
+
+            string[] headers =
+            [
+                "STT",
+                "Thời điểm\n(GMT+7)",
+                "Người thực hiện",
+                "Phạm vi\nkho",
+                "Đối tượng /\nMã vật tư",
+                "Hành động nghiệp vụ",
+                "Chi tiết thay đổi (Trước → Sau)",
+                "Lý do / Ghi chú"
+            ];
+            var headerRow = new Row { RowIndex = 5, Height = 28, CustomHeight = true };
+            for (int c = 1; c <= totalCols; c++)
+            {
+                headerRow.AppendChild(MakeTextCell(c, 5, headers[c - 1], c <= 5 ? StyleColHeaderGeneral : StyleColHeaderH1));
+            }
+            sheetData.AppendChild(headerRow);
+
+            uint firstDataRow = 6;
+            uint currentRow = firstDataRow;
+            for (int i = 0; i < items.Count; i++)
+            {
+                AuditLogItemDto a = items[i];
+                bool odd = (i % 2) == 1;
+                string actionVi = FormatAuditActionVi(a.ActionCode);
+                string tableVi = FormatAuditTableVi(a.EntityTable);
+                string targetLabel = string.IsNullOrWhiteSpace(a.EntityId) ? tableVi : $"{tableVi}: {a.EntityId}";
+                string whVi = a.PlantCode?.ToUpperInvariant() switch
+                {
+                    "H1" or "HTMV1" => "Kho H1",
+                    "H2" or "HTMV2" => "Kho H2",
+                    _ => "H1 & H2"
+                };
+                string diffSummary = BuildAuditDiffSummaryVi(a.BeforeDataJson, a.AfterDataJson);
+
+                int lines = Math.Max(1, Math.Max(EstimateLines(diffSummary, 44), EstimateLines(a.Reason, 24)));
+                double rowHeight = Math.Max(22, Math.Min(80, lines * 15.5 + 6));
+                var row = new Row { RowIndex = currentRow, Height = rowHeight, CustomHeight = true };
+
+                row.AppendChild(MakeNumberCell(1, currentRow, i + 1, odd ? StyleIntCenterOdd : StyleIntCenterEven));
+                row.AppendChild(MakeTextCell(2, currentRow, FormatVnTime(a.CreatedAt), odd ? StyleCenterOdd : StyleCenterEven));
+                row.AppendChild(MakeTextCell(3, currentRow, $"{a.ActorUsername} ({a.ActorRole})", odd ? StyleLeftWrapOdd : StyleLeftWrapEven));
+                row.AppendChild(MakeTextCell(4, currentRow, whVi, odd ? StyleCenterOdd : StyleCenterEven));
+                row.AppendChild(MakeTextCell(5, currentRow, targetLabel, odd ? StyleCodeOdd : StyleCodeEven));
+                row.AppendChild(MakeTextCell(6, currentRow, actionVi, odd ? StyleLeftWrapOdd : StyleLeftWrapEven));
+                row.AppendChild(MakeTextCell(7, currentRow, diffSummary, odd ? StyleLeftWrapOdd : StyleLeftWrapEven));
+                row.AppendChild(MakeTextCell(8, currentRow, a.Reason ?? string.Empty, odd ? StyleLeftWrapOdd : StyleLeftWrapEven));
+
+                sheetData.AppendChild(row);
+                currentRow++;
+            }
+
+            uint lastDataRow = items.Count > 0 ? currentRow - 1 : firstDataRow;
+            FinalizeSingleSheetWorkbook(wbPart, wsPart, sheetData, colWidths, totalCols, sheetName, lastDataRow, items.Count > 0, mergeCells);
+        }
+
+        return ms.ToArray();
+    }
+
+    private static string FormatAuditActionVi(string? code) => (code ?? string.Empty).Trim().ToUpperInvariant() switch
+    {
+        "ASSIGN_PENDING_CODE" => "Gắn mã vật tư mới",
+        "RESOLVE_DUPLICATE_GROUP" => "Gộp / Đồng bộ mã trùng",
+        "RESOLVE_PENDING_MINMAX" => "Bổ sung Min/Max & lưu kho",
+        "CANCEL_PENDING_MINMAX" => "Hủy mục chờ Min/Max",
+        "CREATE_MATERIAL" => "Thêm vật tư mới",
+        "UPDATE_MATERIAL" => "Cập nhật thông tin vật tư",
+        "UPDATE_WAREHOUSE_H1" => "Cập nhật tồn Kho H1",
+        "UPDATE_WAREHOUSE_H2" => "Cập nhật tồn Kho H2",
+        "UPDATE_MIN_MAX" => "Cập nhật định mức Min/Max",
+        "UPDATE_WORKSHOP_USAGE" or "UPDATE_MATERIAL_WORKSHOPS" => "Cập nhật phân bổ xưởng",
+        "IMPORT_EXCEL_EXECUTE" => "Nhập dữ liệu bảng kê kho",
+        "CREATE_ORDER" => "Tạo đơn đặt hàng",
+        "UPDATE_ORDER" => "Cập nhật đơn đặt hàng",
+        "SCAN_BELOW_MIN_ORDERS" => "Quét vật tư dưới Min",
+        "CREATE_DAILY_TASK" => "Ghi nhận công việc hàng ngày",
+        "UPDATE_DAILY_TASK" => "Chỉnh sửa công việc hàng ngày",
+        "DELETE_DAILY_TASK" => "Xóa công việc hàng ngày",
+        "CANCEL_PENDING_CODE" => "Hủy mục chờ gắn mã",
+        "RESET_CORE_DATA" => "Làm sạch dữ liệu kho",
+        "CREATE_WORKSHOP" => "Thêm phân xưởng",
+        "UPDATE_WORKSHOP" => "Cập nhật phân xưởng",
+        _ => code ?? "—"
+    };
+
+    private static string FormatAuditTableVi(string? table) => (table ?? string.Empty).Trim().ToLowerInvariant() switch
+    {
+        "materials" => "Danh mục vật tư",
+        "warehouse_h1_stock" => "Tồn Kho H1",
+        "warehouse_h2_stock" => "Tồn Kho H2",
+        "material_min_max" => "Định mức Min/Max",
+        "material_workshop_usage" => "Phân bổ xưởng",
+        "material_plant_profiles" => "Hồ sơ dự phòng H1/H2",
+        "duplicate_material_queue" => "Đối soát mã trùng",
+        "pending_code_materials" => "Vật tư chờ gắn mã",
+        "pending_minmax_materials" => "Bổ sung Min / Max",
+        "import_batches" => "Đợt nhập dữ liệu",
+        "orders" => "Đơn đặt hàng",
+        "staff_daily_tasks" => "Công việc hàng ngày",
+        "workshops" => "Phân xưởng",
+        "users" => "Tài khoản",
+        "devices" => "Thiết bị",
+        _ => table ?? "—"
+    };
+
+    private static readonly Dictionary<string, string> AuditFieldViMap = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["ma_vat_tu"] = "Mã vật tư",
+        ["assigned_ma_vat_tu"] = "Mã chính thức",
+        ["target_ma_vat_tu"] = "Mã sau gộp",
+        ["ten_vat_tu"] = "Tên vật tư",
+        ["dac_diem_ky_thuat"] = "Thông số kỹ thuật",
+        ["nha_san_xuat"] = "Nhà SX",
+        ["don_vi"] = "ĐVT",
+        ["min_qty"] = "Min",
+        ["max_qty"] = "Max",
+        ["ton_kho_h1"] = "Tồn H1",
+        ["ton_kho_h2"] = "Tồn H2",
+        ["vi_tri"] = "Vị trí",
+        ["vi_tri_h1"] = "Vị trí H1",
+        ["vi_tri_h2"] = "Vị trí H2",
+        ["xuong_su_dung"] = "Xưởng sử dụng",
+        ["kho_spare"] = "Phạm vi kho",
+        ["trang_thai"] = "Trạng thái",
+        ["status"] = "Trạng thái",
+        ["ngay_lam_viec"] = "Ngày thực hiện",
+        ["nhan_su"] = "Nhân sự",
+        ["noi_dung"] = "Nội dung công việc",
+        ["kho"] = "Phạm vi kho",
+        ["phan_xuong"] = "Phân xưởng",
+        ["han_hoan_thanh"] = "Hạn hoàn thành",
+        ["ket_qua"] = "Kết quả",
+        ["da_khoa"] = "Khóa chốt",
+        ["ghi_chu"] = "Ghi chú",
+        ["note"] = "Ghi chú",
+        ["sl_can_dat"] = "SL đặt",
+        ["tinh_trang_xu_ly"] = "Tình trạng đơn",
+    };
+
+    private static readonly HashSet<string> AuditHiddenKeys = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "updated_by_user_id", "created_by_user_id", "actor_user_id", "assigned_user_id",
+        "password_hash", "updated_at", "created_at", "last_order_id", "issue_type",
+        "raw_ma_vat_tu", "pending_id", "queue_ids", "batch_id", "source_row_number",
+        "conflict_type", "existing_ma_vat_tu", "resolution_status", "resolution_action",
+        "resolved_count", "normalized_codes", "updated_codes", "task_id", "order_id",
+        "user_id", "device_id"
+    };
+
+    private static string BuildAuditDiffSummaryVi(JsonElement? before, JsonElement? after)
+    {
+        var bMap = FlattenJsonObject(before);
+        var aMap = FlattenJsonObject(after);
+        var keys = new HashSet<string>(bMap.Keys, StringComparer.OrdinalIgnoreCase);
+        keys.UnionWith(aMap.Keys);
+
+        var lines = new List<string>();
+        foreach (string key in keys)
+        {
+            if (AuditHiddenKeys.Contains(key)) continue;
+            bMap.TryGetValue(key, out string? bVal);
+            aMap.TryGetValue(key, out string? aVal);
+            bVal ??= "(Trống)";
+            aVal ??= "(Trống)";
+            if (string.Equals(bVal, aVal, StringComparison.Ordinal)) continue;
+
+            string label = AuditFieldViMap.TryGetValue(key, out string? vi) ? vi : key;
+            lines.Add(before is null
+                ? $"{label}: {aVal}"
+                : after is null
+                    ? $"{label}: {bVal} (Đã xóa)"
+                    : $"{label}: {bVal} → {aVal}");
+            if (lines.Count >= 8) break;
+        }
+
+        return lines.Count > 0 ? string.Join("\n", lines) : "Đã ghi nhận thao tác";
+    }
+
+    private static Dictionary<string, string> FlattenJsonObject(JsonElement? elem)
+    {
+        var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (!elem.HasValue || elem.Value.ValueKind != JsonValueKind.Object) return map;
+
+        foreach (JsonProperty prop in elem.Value.EnumerateObject())
+        {
+            string val = prop.Value.ValueKind switch
+            {
+                JsonValueKind.Null or JsonValueKind.Undefined => "(Trống)",
+                JsonValueKind.True => "Có",
+                JsonValueKind.False => "Không",
+                JsonValueKind.String => string.IsNullOrWhiteSpace(prop.Value.GetString()) ? "(Trống)" : prop.Value.GetString()!.Trim(),
+                JsonValueKind.Number => prop.Value.ToString(),
+                _ => prop.Value.ToString()
+            };
+            map[prop.Name] = val;
+        }
+        return map;
     }
 
     /// <summary>

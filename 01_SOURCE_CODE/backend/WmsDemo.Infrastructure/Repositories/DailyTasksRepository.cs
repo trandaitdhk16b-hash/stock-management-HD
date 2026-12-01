@@ -287,7 +287,10 @@ public sealed class DailyTasksRepository(IDbConnectionFactory dbFactory)
                 nhan_su = created.AssignedFullName,
                 noi_dung = created.Title,
                 kho = created.WarehouseScope,
+                phan_xuong = created.WorkshopCode,
+                han_hoan_thanh = created.Deadline?.ToOffset(TimeSpan.FromHours(7)).ToString("dd/MM/yyyy HH:mm"),
                 trang_thai = created.Status,
+                ket_qua = created.ResultNote,
                 da_khoa = created.IsLocked
             },
             callerUserId,
@@ -391,6 +394,9 @@ public sealed class DailyTasksRepository(IDbConnectionFactory dbFactory)
                 ngay_lam_viec = before.WorkDate,
                 nhan_su = before.AssignedFullName,
                 noi_dung = before.Title,
+                kho = before.WarehouseScope,
+                phan_xuong = before.WorkshopCode,
+                han_hoan_thanh = before.Deadline?.ToOffset(TimeSpan.FromHours(7)).ToString("dd/MM/yyyy HH:mm"),
                 trang_thai = before.Status,
                 ket_qua = before.ResultNote,
                 da_khoa = before.IsLocked
@@ -400,6 +406,9 @@ public sealed class DailyTasksRepository(IDbConnectionFactory dbFactory)
                 ngay_lam_viec = after.WorkDate,
                 nhan_su = after.AssignedFullName,
                 noi_dung = after.Title,
+                kho = after.WarehouseScope,
+                phan_xuong = after.WorkshopCode,
+                han_hoan_thanh = after.Deadline?.ToOffset(TimeSpan.FromHours(7)).ToString("dd/MM/yyyy HH:mm"),
                 trang_thai = after.Status,
                 ket_qua = after.ResultNote,
                 da_khoa = after.IsLocked
@@ -410,6 +419,54 @@ public sealed class DailyTasksRepository(IDbConnectionFactory dbFactory)
 
         await tx.CommitAsync(ct);
         return after;
+    }
+
+    public async Task<bool> DeleteTaskAsync(
+        long taskId,
+        Guid callerUserId,
+        bool isAdmin,
+        string? reason,
+        CancellationToken ct = default)
+    {
+        if (!isAdmin)
+        {
+            throw new BusinessRuleException(403, ErrorCodes.ErrForbiddenAdminOnly, "Chỉ Quản trị viên mới được phép xóa công việc hàng ngày.");
+        }
+
+        await EnsureSchemaAsync(ct);
+
+        await using var conn = await dbFactory.OpenConnectionAsync(ct);
+        await using var tx = await conn.BeginTransactionAsync(ct);
+
+        StaffDailyTaskDto? before = await LoadByIdAsync(conn, tx, taskId, ct);
+        if (before is null) return false;
+
+        await using (var cmd = new NpgsqlCommand("DELETE FROM staff_daily_tasks WHERE task_id = @id;", conn, tx))
+        {
+            cmd.Parameters.AddWithValue("id", taskId);
+            await cmd.ExecuteNonQueryAsync(ct);
+        }
+
+        await AuditLogService.WriteOnConnectionAsync(
+            conn, tx, before.WarehouseScope, "staff_daily_tasks", taskId.ToString(), "DELETE_DAILY_TASK",
+            new
+            {
+                ngay_lam_viec = before.WorkDate,
+                nhan_su = before.AssignedFullName,
+                noi_dung = before.Title,
+                kho = before.WarehouseScope,
+                phan_xuong = before.WorkshopCode,
+                trang_thai = before.Status,
+                ket_qua = before.ResultNote,
+                da_khoa = before.IsLocked
+            },
+            null,
+            callerUserId,
+            string.IsNullOrWhiteSpace(reason) ? "Quản trị viên xóa đầu việc" : reason.Trim(),
+            ct);
+
+        await tx.CommitAsync(ct);
+        return true;
     }
 
     private static async Task<StaffDailyTaskDto?> LoadByIdAsync(

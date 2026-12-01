@@ -1274,12 +1274,12 @@ export function InventoryPage() {
             }}
             options={[
               { value: '', label: 'Xưởng: Tất cả (6)' },
-              { value: 'BS', label: 'BS — Body Shop' },
-              { value: 'PS', label: 'PS — Paint Shop' },
-              { value: 'ASS', label: 'ASS — Assembly' },
-              { value: 'QC', label: 'QC — Quality Control' },
-              { value: 'ME', label: 'ME — Maintenance' },
-              { value: 'ES', label: 'ES — Xưởng ES / Cơ điện' },
+              { value: 'BS', label: 'BS — Xưởng Hàn' },
+              { value: 'PS', label: 'PS — Xưởng Sơn' },
+              { value: 'ASS', label: 'ASS — Xưởng Lắp ráp' },
+              { value: 'QC', label: 'QC — Xưởng Kiểm định' },
+              { value: 'ME', label: 'ME — Xưởng Bảo trì' },
+              { value: 'ES', label: 'ES — Xưởng Cơ điện' },
             ]}
           />
         </div>

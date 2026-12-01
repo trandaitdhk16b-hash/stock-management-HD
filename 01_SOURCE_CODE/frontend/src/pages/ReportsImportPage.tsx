@@ -3614,13 +3614,13 @@ export function ReportsImportPage() {
                   setBmPage(1);
                 }}
                 options={[
-                  { value: '', label: 'Xưởng: Tất cả (BS, PS, ASS, QC, ME, ES)' },
-                  { value: 'BS', label: 'BS — Body Shop' },
-                  { value: 'PS', label: 'PS — Paint Shop' },
-                  { value: 'ASS', label: 'ASS — Assembly' },
-                  { value: 'QC', label: 'QC — Quality Control' },
-                  { value: 'ME', label: 'ME — Maintenance / ME' },
-                  { value: 'ES', label: 'ES — Energy / Utilities (ES)' },
+                  { value: '', label: 'Xưởng: Tất cả (6 phân xưởng)' },
+                  { value: 'BS', label: 'BS — Xưởng Hàn' },
+                  { value: 'PS', label: 'PS — Xưởng Sơn' },
+                  { value: 'ASS', label: 'ASS — Xưởng Lắp ráp' },
+                  { value: 'QC', label: 'QC — Xưởng Kiểm định' },
+                  { value: 'ME', label: 'ME — Xưởng Bảo trì' },
+                  { value: 'ES', label: 'ES — Xưởng Cơ điện' },
                 ]}
               />
             </div>

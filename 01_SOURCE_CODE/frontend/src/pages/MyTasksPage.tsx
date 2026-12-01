@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   ClipboardList,
   Clock,
+  Download,
   Edit3,
   Lock,
   Plus,
@@ -14,9 +15,11 @@ import {
   Search,
   ShieldCheck,
   ShoppingCart,
+  Trash2,
   Unlock,
   Users,
 } from 'lucide-react';
+import { triggerBlobDownload } from '../api/client';
 import { wmsApi } from '../api/wmsApi';
 import { Badge, type BadgeVariant } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
@@ -227,6 +230,11 @@ export function MyTasksPage() {
   const [formResultNote, setFormResultNote] = useState('');
   const [formIsLocked, setFormIsLocked] = useState(true);
   const [savingTask, setSavingTask] = useState(false);
+  const [exportingTasks, setExportingTasks] = useState(false);
+  const [quickCompletingId, setQuickCompletingId] = useState<number | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<StaffDailyTaskDto | null>(null);
+  const [deleteReason, setDeleteReason] = useState('');
+  const [deletingTask, setDeletingTask] = useState(false);
 
   // ==================== TAB 2: MY PERSONAL ORDERS ====================
   const [orders, setOrders] = useState<OrderDto[]>([]);
@@ -498,6 +506,76 @@ export function MyTasksPage() {
     void refreshDashboardSummary();
   };
 
+  const handleExportDailyTasksXlsx = async () => {
+    setExportingTasks(true);
+    try {
+      const { blob, filename } = await wmsApi.exportDailyTasksXlsx({
+        user_id: isAdmin && filterStaffId ? filterStaffId : undefined,
+        from_date: filterFromDate || undefined,
+        to_date: filterToDate || undefined,
+        warehouse: selectedWarehouse,
+        schedule_status: filterScheduleStatus,
+        q: taskDebouncedQ || undefined,
+      });
+      triggerBlobDownload(blob, filename);
+      pushToast(
+        'success',
+        'Đã xuất Excel báo cáo công việc nhân sự',
+        `File ${filename} đã kèm trạng thái tiến độ và bảng tổng hợp nhân sự.`,
+      );
+    } catch (err) {
+      pushToast(
+        'error',
+        'Xuất Excel công việc thất bại',
+        err instanceof Error ? err.message : undefined,
+      );
+    } finally {
+      setExportingTasks(false);
+    }
+  };
+
+  const handleQuickCompleteTask = async (task: StaffDailyTaskDto) => {
+    setQuickCompletingId(task.task_id);
+    try {
+      await wmsApi.updateDailyTask(task.task_id, {
+        status: 'COMPLETED',
+        result_note: task.result_note || 'Đã hoàn thành công việc',
+        is_locked: true,
+      });
+      pushToast('success', `Đã chốt hoàn thành "${task.title}" (tự động khóa)`);
+      await loadDailyTasks();
+    } catch (err) {
+      pushToast(
+        'error',
+        'Không thể chốt hoàn thành công việc',
+        err instanceof Error ? err.message : undefined,
+      );
+    } finally {
+      setQuickCompletingId(null);
+    }
+  };
+
+  const handleConfirmDeleteTask = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!deleteTarget || !isAdmin) return;
+    setDeletingTask(true);
+    try {
+      await wmsApi.deleteDailyTask(deleteTarget.task_id, deleteReason.trim() || undefined);
+      pushToast('warning', `Đã xóa đầu việc "${deleteTarget.title}" và ghi Nhật ký thao tác`);
+      setDeleteTarget(null);
+      setDeleteReason('');
+      await loadDailyTasks();
+    } catch (err) {
+      pushToast(
+        'error',
+        'Xóa công việc thất bại',
+        err instanceof Error ? err.message : undefined,
+      );
+    } finally {
+      setDeletingTask(false);
+    }
+  };
+
   return (
     <div className="space-y-4">
       {/* Header */}
@@ -527,13 +605,25 @@ export function MyTasksPage() {
             Làm mới
           </Button>
           {activeTab === 'daily_tasks' ? (
-            <Button
-              size="sm"
-              onClick={openCreateTaskModal}
-              icon={<Plus className="h-3.5 w-3.5" />}
-            >
-              {isAdmin ? 'Giao việc / Ghi nhận mới' : 'Ghi nhận công việc hôm nay'}
-            </Button>
+            <>
+              <Button
+                size="sm"
+                variant="secondary"
+                loading={exportingTasks}
+                onClick={() => void handleExportDailyTasksXlsx()}
+                icon={<Download className="h-3.5 w-3.5" />}
+                title="Xuất Excel báo cáo công việc nhân sự theo bộ lọc hiện tại"
+              >
+                Xuất Excel
+              </Button>
+              <Button
+                size="sm"
+                onClick={openCreateTaskModal}
+                icon={<Plus className="h-3.5 w-3.5" />}
+              >
+                {isAdmin ? 'Giao việc / Ghi nhận mới' : 'Ghi nhận công việc hôm nay'}
+              </Button>
+            </>
           ) : (
             <Button
               size="sm"
@@ -887,14 +977,40 @@ export function MyTasksPage() {
                           </td>
                           <td className="whitespace-nowrap px-3.5 py-3 text-right">
                             {canEditThisTask ? (
-                              <Button
-                                size="sm"
-                                variant="secondary"
-                                onClick={() => openEditTaskModal(task)}
-                                icon={<Edit3 className="h-3 w-3" />}
-                              >
-                                {isAdmin ? 'Sửa / Mở khóa' : 'Cập nhật'}
-                              </Button>
+                              <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                                {task.status !== 'COMPLETED' && (
+                                  <Button
+                                    size="sm"
+                                    variant="primary"
+                                    loading={quickCompletingId === task.task_id}
+                                    onClick={() => void handleQuickCompleteTask(task)}
+                                    icon={<CheckCircle2 className="h-3 w-3" />}
+                                    title="Xác nhận hoàn thành & tự động khóa chốt"
+                                  >
+                                    Hoàn thành &amp; Chốt
+                                  </Button>
+                                )}
+                                <Button
+                                  size="sm"
+                                  variant="secondary"
+                                  onClick={() => openEditTaskModal(task)}
+                                  icon={<Edit3 className="h-3 w-3" />}
+                                >
+                                  {isAdmin ? 'Sửa / Mở khóa' : 'Cập nhật'}
+                                </Button>
+                                {isAdmin && (
+                                  <Button
+                                    size="sm"
+                                    variant="danger"
+                                    onClick={() => {
+                                      setDeleteTarget(task);
+                                      setDeleteReason('');
+                                    }}
+                                    icon={<Trash2 className="h-3 w-3" />}
+                                    title="Xóa đầu việc này (chỉ Quản trị viên)"
+                                  />
+                                )}
+                              </div>
                             ) : (
                               <span
                                 className="inline-flex items-center gap-1 text-[11px] text-[#64748B]"
@@ -1386,6 +1502,41 @@ export function MyTasksPage() {
               </Button>
               <Button type="submit" loading={savingOrder}>
                 Lưu
+              </Button>
+            </div>
+          </form>
+        )}
+      </Modal>
+
+      {/* Modal Xác nhận xóa đầu việc (Chỉ Admin) */}
+      <Modal
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        title="Xóa công việc hàng ngày"
+        subtitle={deleteTarget ? `${deleteTarget.assigned_full_name} • ${deleteTarget.work_date}` : ''}
+      >
+        {deleteTarget && (
+          <form onSubmit={handleConfirmDeleteTask} className="space-y-3">
+            <div className="rounded-lg border border-[#EF4444]/40 bg-[#EF4444]/10 p-3 text-xs text-[#FECACA]">
+              Bạn chắc chắn muốn xóa đầu việc <strong>“{deleteTarget.title}”</strong>? Thao tác này sẽ được ghi nhận vào <strong>Nhật ký thao tác</strong>.
+            </div>
+            <Input
+              label="Lý do xóa (tùy chọn)"
+              value={deleteReason}
+              onChange={(e) => setDeleteReason(e.target.value)}
+              placeholder="vd: Giao trùng đầu việc, nhập nhầm ngày..."
+            />
+            <div className="flex justify-end gap-2 pt-2">
+              <Button variant="secondary" onClick={() => setDeleteTarget(null)}>
+                Hủy
+              </Button>
+              <Button
+                type="submit"
+                variant="danger"
+                loading={deletingTask}
+                icon={<Trash2 className="h-3.5 w-3.5" />}
+              >
+                Xác nhận xóa
               </Button>
             </div>
           </form>

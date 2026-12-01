@@ -69,12 +69,12 @@ interface MaterialsCatalogPageProps {
 }
 
 const DEFAULT_WORKSHOPS = [
-  { code: 'BS', name: 'Body Shop' },
-  { code: 'PS', name: 'Paint Shop' },
-  { code: 'ASS', name: 'Assembly' },
-  { code: 'QC', name: 'Quality Control' },
-  { code: 'ME', name: 'Maintenance / ME' },
-  { code: 'ES', name: 'Xưởng ES / Cơ điện' },
+  { code: 'BS', name: 'Xưởng Hàn (BS)' },
+  { code: 'PS', name: 'Xưởng Sơn (PS)' },
+  { code: 'ASS', name: 'Xưởng Lắp ráp (ASS)' },
+  { code: 'QC', name: 'Xưởng Kiểm định (QC)' },
+  { code: 'ME', name: 'Xưởng Bảo trì (ME)' },
+  { code: 'ES', name: 'Xưởng Cơ điện (ES)' },
 ];
 
 const formatWorkshopCodeLabel = (code: string) => code;
@@ -1256,12 +1256,12 @@ export function MaterialsCatalogPage({ mode }: MaterialsCatalogPageProps) {
             }}
             options={[
               { value: '', label: 'Xưởng: Tất cả (6)' },
-              { value: 'BS', label: 'BS — Body Shop' },
-              { value: 'PS', label: 'PS — Paint Shop' },
-              { value: 'ASS', label: 'ASS — Assembly' },
-              { value: 'QC', label: 'QC — Quality Control' },
-              { value: 'ME', label: 'ME — Maintenance' },
-              { value: 'ES', label: 'ES — Xưởng ES / Cơ điện' },
+              { value: 'BS', label: 'BS — Xưởng Hàn' },
+              { value: 'PS', label: 'PS — Xưởng Sơn' },
+              { value: 'ASS', label: 'ASS — Xưởng Lắp ráp' },
+              { value: 'QC', label: 'QC — Xưởng Kiểm định' },
+              { value: 'ME', label: 'ME — Xưởng Bảo trì' },
+              { value: 'ES', label: 'ES — Xưởng Cơ điện' },
             ]}
           />
         </div>
