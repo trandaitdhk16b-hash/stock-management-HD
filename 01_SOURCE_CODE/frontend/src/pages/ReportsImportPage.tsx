@@ -511,6 +511,11 @@ export function ReportsImportPage() {
     }
   }, [searchParams]);
 
+  // Keep export warehouse scope synced with global Header warehouse toggle
+  useEffect(() => {
+    setExportWarehouseScope(selectedWarehouse);
+  }, [selectedWarehouse]);
+
   // Load import batches
   const loadImportBatches = useCallback(async (pageToLoad = batchPage) => {
     setBatchesLoading(true);
@@ -1096,12 +1101,19 @@ export function ReportsImportPage() {
       const { blob, filename } = await wmsApi.exportBelowMinXlsx({
         q: bmAppliedQ || undefined,
         workshop: workshopFilter || undefined,
+        warehouse: selectedWarehouse,
       });
       triggerBlobDownload(blob, filename);
+      const scopeLabel =
+        selectedWarehouse === 'H1'
+          ? 'Kho H1 (HTMV1)'
+          : selectedWarehouse === 'H2'
+            ? 'Kho H2 (HTMV2)'
+            : 'Tổng H1 & H2';
       pushToast(
         'success',
-        'Đã xuất file Excel Vật tư dưới Min',
-        `File ${filename} đã được trình bày hoàn chỉnh kèm công thức tổng hợp.`,
+        `Đã xuất file Excel Vật tư dưới Min — ${scopeLabel}`,
+        `File ${filename} đã trình bày chuẩn theo phạm vi kho đang chọn kèm công thức tổng hợp.`,
       );
     } catch (err) {
       pushToast(
@@ -1276,8 +1288,26 @@ export function ReportsImportPage() {
   );
 
   // ==================== BELOW MIN COLUMNS ====================
-  const belowMinColumns = useMemo<ColumnDef<SparePartOverviewDto, unknown>[]>(
-    () => [
+  const belowMinColumns = useMemo<ColumnDef<SparePartOverviewDto, unknown>[]>(() => {
+    const h1Col: ColumnDef<SparePartOverviewDto, unknown> = {
+      accessorKey: 'ton_kho_h1',
+      header: 'Tồn H1',
+      size: 90,
+      cell: ({ row }) => (
+        <span className="wms-tabular text-[#3B82F6]">{formatQty(row.original.ton_kho_h1)}</span>
+      ),
+    };
+    const h2Col: ColumnDef<SparePartOverviewDto, unknown> = {
+      accessorKey: 'ton_kho_h2',
+      header: 'Tồn H2',
+      size: 90,
+      cell: ({ row }) => (
+        <span className="wms-tabular text-[#14B8A6]">{formatQty(row.original.ton_kho_h2)}</span>
+      ),
+    };
+    const stockCols = selectedWarehouse === 'H2' ? [h2Col, h1Col] : [h1Col, h2Col];
+
+    return [
       {
         accessorKey: 'ma_vat_tu',
         header: 'Mã vật tư',
@@ -1287,13 +1317,13 @@ export function ReportsImportPage() {
       {
         accessorKey: 'ten_vat_tu',
         header: 'Tên vật tư / ĐVT',
-        size: 230,
+        size: 240,
         cell: ({ row }) => (
-          <div className="max-w-[220px]">
-            <p className="truncate font-medium text-[#F1F5F9]" title={row.original.ten_vat_tu}>
+          <div className="min-w-[200px] max-w-[280px]">
+            <p className="whitespace-pre-wrap break-words font-medium leading-snug text-[#F1F5F9]">
               {row.original.ten_vat_tu}
             </p>
-            <p className="text-[11px] text-[#94A3B8]">
+            <p className="mt-0.5 text-[11px] text-[#94A3B8]">
               ĐVT: {row.original.don_vi}
               {row.original.nha_san_xuat ? ` • ${row.original.nha_san_xuat}` : ''}
             </p>
@@ -1303,14 +1333,11 @@ export function ReportsImportPage() {
       {
         accessorKey: 'dac_diem_ky_thuat',
         header: 'Thông số kỹ thuật',
-        size: 190,
+        size: 280,
         cell: ({ row }) => (
-          <span
-            className="block max-w-[180px] truncate text-[#CBD5E1]"
-            title={row.original.dac_diem_ky_thuat ?? ''}
-          >
+          <div className="min-w-[230px] max-w-[360px] whitespace-pre-wrap break-words leading-snug text-[#CBD5E1]">
             {row.original.dac_diem_ky_thuat || <span className="text-[#475569]">—</span>}
-          </span>
+          </div>
         ),
       },
       {
@@ -1326,25 +1353,10 @@ export function ReportsImportPage() {
           </div>
         ),
       },
-      {
-        accessorKey: 'ton_kho_h1',
-        header: 'Tồn H1',
-        size: 90,
-        cell: ({ row }) => (
-          <span className="wms-tabular text-[#3B82F6]">{formatQty(row.original.ton_kho_h1)}</span>
-        ),
-      },
-      {
-        accessorKey: 'ton_kho_h2',
-        header: 'Tồn H2',
-        size: 90,
-        cell: ({ row }) => (
-          <span className="wms-tabular text-[#14B8A6]">{formatQty(row.original.ton_kho_h2)}</span>
-        ),
-      },
+      ...stockCols,
       {
         accessorKey: 'tong_ton_kho',
-        header: 'Tổng tồn (H1+H2)',
+        header: selectedWarehouse === 'H2' ? 'Tổng tồn (H2+H1)' : 'Tổng tồn (H1+H2)',
         size: 120,
         cell: ({ row }) => (
           <span className="wms-tabular font-bold text-[#F1F5F9]">
@@ -1389,9 +1401,8 @@ export function ReportsImportPage() {
           </span>
         ),
       },
-    ],
-    [],
-  );
+    ];
+  }, [selectedWarehouse]);
 
   const renderBelowMinMobileCard = useCallback(
     (item: SparePartOverviewDto) => (
@@ -3251,11 +3262,11 @@ export function ReportsImportPage() {
                     <th className={`w-[75px] whitespace-nowrap border-r border-[#1E2D4A]/60 font-semibold ${cellPad}`}>
                       ĐVT
                     </th>
-                    <th className={`w-[95px] whitespace-nowrap border-r border-[#1E2D4A]/60 text-right font-semibold text-[#60A5FA] ${cellPad}`}>
-                      Tồn H1
+                    <th className={`w-[95px] whitespace-nowrap border-r border-[#1E2D4A]/60 text-right font-semibold ${selectedWarehouse === 'H2' ? 'text-[#2DD4BF]' : 'text-[#60A5FA]'} ${cellPad}`}>
+                      {selectedWarehouse === 'H2' ? 'Tồn H2' : 'Tồn H1'}
                     </th>
-                    <th className={`w-[95px] whitespace-nowrap border-r border-[#1E2D4A] text-right font-semibold text-[#2DD4BF] ${cellPad}`}>
-                      Tồn H2
+                    <th className={`w-[95px] whitespace-nowrap border-r border-[#1E2D4A] text-right font-semibold ${selectedWarehouse === 'H2' ? 'text-[#60A5FA]' : 'text-[#2DD4BF]'} ${cellPad}`}>
+                      {selectedWarehouse === 'H2' ? 'Tồn H1' : 'Tồn H2'}
                     </th>
 
                     {/* NỘI DUNG H1 (T-Y) */}
@@ -3324,22 +3335,24 @@ export function ReportsImportPage() {
                         <td className={`sticky left-[56px] z-10 border-r border-[#1E2D4A]/40 bg-[#111B2E] shadow-[2px_0_6px_rgba(0,0,0,0.3)] ${cellPad}`}>
                           <CodeCell rawCode={row.ma_vat_tu} />
                         </td>
-                        <td className={`border-r border-[#1E2D4A]/40 font-medium text-[#F1F5F9] ${cellPad}`}>
-                          <span className="block max-w-[215px] truncate" title={row.ten_vat_tu}>
+                        <td className={`border-r border-[#1E2D4A]/40 align-top font-medium text-[#F1F5F9] ${cellPad}`}>
+                          <div className="min-w-[200px] max-w-[280px] whitespace-pre-wrap break-words leading-snug">
                             {row.ten_vat_tu}
-                          </span>
+                          </div>
                         </td>
-                        <td className={`border-r border-[#1E2D4A]/40 ${cellPad}`}>
-                          {renderOptText(row.dac_diem_ky_thuat, 'max-w-[195px]')}
+                        <td className={`border-r border-[#1E2D4A]/40 align-top ${cellPad}`}>
+                          <div className="min-w-[230px] max-w-[360px] whitespace-pre-wrap break-words leading-snug text-[#CBD5E1]">
+                            {row.dac_diem_ky_thuat || <span className="text-[#475569]">—</span>}
+                          </div>
                         </td>
-                        <td className={`border-r border-[#1E2D4A]/40 text-[#94A3B8] ${cellPad}`}>
+                        <td className={`border-r border-[#1E2D4A]/40 align-top text-[#94A3B8] ${cellPad}`}>
                           {row.don_vi}
                         </td>
-                        <td className={`wms-tabular border-r border-[#1E2D4A]/40 text-right font-bold text-[#3B82F6] ${cellPad}`}>
-                          {formatQty(row.ton_kho_h1)}
+                        <td className={`wms-tabular border-r border-[#1E2D4A]/40 align-top text-right font-bold ${selectedWarehouse === 'H2' ? 'text-[#14B8A6]' : 'text-[#3B82F6]'} ${cellPad}`}>
+                          {formatQty(selectedWarehouse === 'H2' ? row.ton_kho_h2 : row.ton_kho_h1)}
                         </td>
-                        <td className={`wms-tabular border-r border-[#1E2D4A] text-right font-bold text-[#14B8A6] ${cellPad}`}>
-                          {formatQty(row.ton_kho_h2)}
+                        <td className={`wms-tabular border-r border-[#1E2D4A] align-top text-right font-bold ${selectedWarehouse === 'H2' ? 'text-[#3B82F6]' : 'text-[#14B8A6]'} ${cellPad}`}>
+                          {formatQty(selectedWarehouse === 'H2' ? row.ton_kho_h1 : row.ton_kho_h2)}
                         </td>
 
                         {/* NỘI DUNG H1 */}

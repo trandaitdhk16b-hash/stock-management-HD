@@ -212,4 +212,82 @@ public sealed class ExcelReportExportTests
             Assert.Equal(string.Empty, cells["O7"].InlineString!.Text!.Text);
         }
     }
+
+    [Fact]
+    public void BuildBelowMinWorkbook_WarehouseH2_OrdersH2StockBeforeH1AndPassesOpenXmlValidation()
+    {
+        var items = new List<SparePartOverviewItemDto>
+        {
+            new(
+                Stt: 1, MaVatTu: "05-03-127", TenVatTu: "Ắc quy",
+                DacDiemKyThuat: "Globe WP7.5-12, 12V/7.5Ah\nHãng Globe", NhaSanXuat: "Globe",
+                TongThietBiSuDung: "UPS", DonVi: "Chiếc",
+                ThietBiBs: 2m, ThietBiPs: 0m, ThietBiAss: 0m, ThietBiQc: 0m, ThietBiMe: 1m,
+                SoXuongSuDung: 2, DanhSachXuong: "BS, ME",
+                ThucTeBs: 1m, ThucTePs: 0m, ThucTeAss: 0m, ThucTeQc: 0m, ThucTeMe: 1m,
+                TongSlThucTe: 2m, MinQty: 10m, MaxQty: 20m,
+                TonKhoH1: 3m, TonKhoH2: 1m, TongTonKho: 4m,
+                ChenhLechMin: -6m, IsBelowMin: true, SuggestedOrderQty: 6m)
+        };
+
+        byte[] bytes = ExcelReportExportEngine.BuildBelowMinWorkbook(
+            items, "Quản trị", null, null,
+            new DateTimeOffset(2026, 12, 1, 7, 0, 0, TimeSpan.Zero),
+            warehouseScope: "H2");
+
+        using var ms = new MemoryStream(bytes);
+        using var doc = SpreadsheetDocument.Open(ms, false);
+        Assert.Empty(new OpenXmlValidator().Validate(doc).ToList());
+
+        Sheet sheet = doc.WorkbookPart!.Workbook.Sheets!.Elements<Sheet>().Single();
+        Assert.Equal("DUOI MIN - KHO H2", sheet.Name!.Value);
+
+        var wsPart = (WorksheetPart)doc.WorkbookPart.GetPartById(sheet.Id!);
+        var cells = wsPart.Worksheet.Descendants<Cell>().ToDictionary(c => c.CellReference!.Value!, c => c);
+
+        // H5 must be Tồn kho H2, I5 must be Tồn kho H1 when exporting H2
+        Assert.Equal("Tồn kho H2", cells["H5"].InlineString!.Text!.Text);
+        Assert.Equal("Tồn kho H1", cells["I5"].InlineString!.Text!.Text);
+        Assert.Equal("1", cells["H6"].CellValue!.Text); // TonKhoH2 = 1
+        Assert.Equal("3", cells["I6"].CellValue!.Text); // TonKhoH1 = 3
+    }
+
+    [Fact]
+    public void BuildPendingMinMaxWorkbook_WarehouseH2_OrdersH2BeforeH1AndPreservesPartialMinMax()
+    {
+        var items = new List<PendingMinMaxMaterialDto>
+        {
+            new(
+                MinmaxId: 10, BatchId: 2, SourceRowNumber: 15, PlantCode: "H2",
+                MaVatTu: "01-01-009", TenVatTu: "Cảm biến quang", DacDiemKyThuat: "E3Z-T61 24VDC",
+                DonVi: "Chiếc", NhaSanXuat: "Omron",
+                TonKhoH1: 4m, TonKhoH2: 9m,
+                ExistingMinQty: 0m, ExistingMaxQty: null,
+                XuongSuDung: "BS, ES", RawPayloadJson: "{}", Status: "PENDING",
+                ResolvedMinQty: null, ResolvedMaxQty: null, ResolvedBy: null,
+                Note: null, ResolvedAt: null,
+                CreatedAt: new DateTimeOffset(2026, 12, 1, 7, 0, 0, TimeSpan.Zero))
+        };
+
+        byte[] bytes = ExcelReportExportEngine.BuildPendingMinMaxWorkbook(
+            items, "Quản trị", null, "H2",
+            new DateTimeOffset(2026, 12, 1, 7, 0, 0, TimeSpan.Zero));
+
+        using var ms = new MemoryStream(bytes);
+        using var doc = SpreadsheetDocument.Open(ms, false);
+        Assert.Empty(new OpenXmlValidator().Validate(doc).ToList());
+
+        Sheet sheet = doc.WorkbookPart!.Workbook.Sheets!.Elements<Sheet>().Single();
+        Assert.Equal("BO SUNG MIN MAX H2", sheet.Name!.Value);
+
+        var wsPart = (WorksheetPart)doc.WorkbookPart.GetPartById(sheet.Id!);
+        var cells = wsPart.Worksheet.Descendants<Cell>().ToDictionary(c => c.CellReference!.Value!, c => c);
+
+        Assert.Equal("Tồn kho H2", cells["I5"].InlineString!.Text!.Text);
+        Assert.Equal("Tồn kho H1", cells["J5"].InlineString!.Text!.Text);
+        Assert.Equal("9", cells["I6"].CellValue!.Text); // TonKhoH2 = 9
+        Assert.Equal("4", cells["J6"].CellValue!.Text); // TonKhoH1 = 4
+        Assert.Equal("0", cells["K6"].CellValue!.Text); // ExistingMinQty = 0 preserved
+        Assert.Equal(string.Empty, cells["L6"].InlineString!.Text!.Text); // Missing Max highlighted blank
+    }
 }

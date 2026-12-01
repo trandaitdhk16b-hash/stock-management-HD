@@ -648,6 +648,8 @@ export const wmsApi = {
     action?: string;
     q?: string;
     warehouse?: WarehouseFilter;
+    from_date?: string;
+    to_date?: string;
     page?: number;
     page_size?: number;
   } = {}): Promise<PagedResponse<AuditLogDto>> {
@@ -657,6 +659,8 @@ export const wmsApi = {
       action: params.action,
       q: params.q,
       warehouse: params.warehouse && params.warehouse !== 'ALL' ? params.warehouse : undefined,
+      from_date: params.from_date || undefined,
+      to_date: params.to_date || undefined,
       page,
       page_size: pageSize,
     });
@@ -669,6 +673,8 @@ export const wmsApi = {
     params?: {
       user_id?: string;
       work_date?: string;
+      from_date?: string;
+      to_date?: string;
       warehouse?: WarehouseFilter;
       schedule_status?: string;
       q?: string;
@@ -678,6 +684,8 @@ export const wmsApi = {
     const qs = buildQuery({
       user_id: params?.user_id,
       work_date: params?.work_date,
+      from_date: params?.from_date || undefined,
+      to_date: params?.to_date || undefined,
       warehouse: params?.warehouse && params.warehouse !== 'ALL' ? params.warehouse : undefined,
       schedule_status: params?.schedule_status && params.schedule_status !== 'ALL' ? params.schedule_status : undefined,
       q: params?.q,
@@ -811,10 +819,31 @@ export const wmsApi = {
   exportBelowMinXlsx(params?: {
     q?: string;
     workshop?: string;
+    warehouse?: WarehouseFilter;
   }): Promise<{ blob: Blob; filename: string }> {
-    const qs = buildQuery({ q: params?.q, workshop: params?.workshop });
-    const fallback = `BAO_CAO_VAT_TU_DUOI_MIN_${new Date().toISOString().slice(0, 10)}.xlsx`;
+    const scope = params?.warehouse ?? 'ALL';
+    const qs = buildQuery({
+      q: params?.q,
+      workshop: params?.workshop,
+      warehouse: scope,
+    });
+    const suffix = scope === 'H1' ? '_H1' : scope === 'H2' ? '_H2' : '_H1_H2';
+    const fallback = `BAO_CAO_VAT_TU_DUOI_MIN${suffix}_${new Date().toISOString().slice(0, 10)}.xlsx`;
     return apiDownload(`/api/v1/reports/below-min/export-xlsx${qs}`, fallback);
+  },
+
+  exportPendingMinMaxXlsx(params?: {
+    q?: string;
+    warehouse?: WarehouseFilter;
+  }): Promise<{ blob: Blob; filename: string }> {
+    const scope = params?.warehouse ?? 'ALL';
+    const qs = buildQuery({
+      q: params?.q,
+      warehouse: scope,
+    });
+    const suffix = scope === 'H1' ? '_H1' : scope === 'H2' ? '_H2' : '_H1_H2';
+    const fallback = `DANH_SACH_BO_SUNG_MIN_MAX${suffix}_${new Date().toISOString().slice(0, 10)}.xlsx`;
+    return apiDownload(`/api/v1/reports/pending-minmax/export-xlsx${qs}`, fallback);
   },
 
   getPurchaseOrderPreview(

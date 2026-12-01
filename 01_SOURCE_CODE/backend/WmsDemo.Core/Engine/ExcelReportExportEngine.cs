@@ -645,8 +645,11 @@ public static class ExcelReportExportEngine
         string exportedBy,
         string? searchFilter,
         string? workshopFilter,
-        DateTimeOffset exportedAtUtc)
+        DateTimeOffset exportedAtUtc,
+        string warehouseScope = "ALL")
     {
+        string scope = NormalizeWarehouseScope(warehouseScope);
+        bool h2First = scope == "H2";
         using var ms = new MemoryStream();
         using (var doc = SpreadsheetDocument.Create(ms, SpreadsheetDocumentType.Workbook, true))
         {
@@ -660,7 +663,12 @@ public static class ExcelReportExportEngine
             WorksheetPart wsPart = wbPart.AddNewPart<WorksheetPart>();
             var sheetData = new SheetData();
 
-            const string sheetName = "VAT TU DUOI MIN";
+            string sheetName = scope switch
+            {
+                "H1" => "DUOI MIN - KHO H1",
+                "H2" => "DUOI MIN - KHO H2",
+                _ => "VAT TU DUOI MIN"
+            };
             const int totalCols = 14; // A..N
             DateTimeOffset vnTime = exportedAtUtc.ToOffset(VietnamUtcOffset);
 
@@ -674,8 +682,8 @@ public static class ExcelReportExportEngine
                 10,  // E: ĐVT
                 16,  // F: Nhà SX
                 20,  // G: Xưởng sử dụng
-                13,  // H: Tồn kho H1
-                13,  // I: Tồn kho H2
+                13,  // H: Tồn kho H1 (hoặc H2 khi xuất H2)
+                13,  // I: Tồn kho H2 (hoặc H1 khi xuất H2)
                 14,  // J: Tổng tồn
                 13,  // K: Định mức Min
                 13,  // L: Định mức Max
@@ -683,9 +691,15 @@ public static class ExcelReportExportEngine
                 16,  // N: SL gợi ý cần đặt
             ];
 
+            string scopeTitle = scope switch
+            {
+                "H1" => "KHO H1 (HTMV1)",
+                "H2" => "KHO H2 (HTMV2)",
+                _ => "HTMV1 & HTMV2"
+            };
             sheetData.AppendChild(BuildMergedBannerRow(
                 1, totalCols,
-                "DANH SÁCH VẬT TƯ TỒN KHO DƯỚI ĐỊNH MỨC MIN — HTMV1 & HTMV2",
+                $"DANH SÁCH VẬT TƯ TỒN KHO DƯỚI ĐỊNH MỨC MIN — {scopeTitle}",
                 StyleTitleBanner, 32));
 
             string filterDesc = string.IsNullOrWhiteSpace(workshopFilter)
@@ -696,8 +710,14 @@ public static class ExcelReportExportEngine
                 filterDesc += $" • Từ khóa: \"{searchFilter.Trim()}\"";
             }
 
+            string scopeLabel = scope switch
+            {
+                "H1" => "Kho H1 (HTMV1)",
+                "H2" => "Kho H2 (HTMV2)",
+                _ => "Tổng H1 & H2"
+            };
             string subtitle =
-                $"Ngày xuất: {vnTime:dd/MM/yyyy HH:mm}   |   Người xuất: {exportedBy}   |   Tổng mã dưới Min: {items.Count.ToString("N0", CultureInfo.InvariantCulture)}   |   Bộ lọc: {filterDesc}";
+                $"Ngày xuất: {vnTime:dd/MM/yyyy HH:mm}   |   Người xuất: {exportedBy}   |   Phạm vi: {scopeLabel}   |   Tổng mã dưới Min: {items.Count.ToString("N0", CultureInfo.InvariantCulture)}   |   Bộ lọc: {filterDesc}";
             sheetData.AppendChild(BuildMergedBannerRow(2, totalCols, subtitle, StyleSubtitle, 21));
 
             sheetData.AppendChild(new Row { RowIndex = 3, Height = 8, CustomHeight = true });
@@ -705,11 +725,11 @@ public static class ExcelReportExportEngine
             var groupRow = new Row { RowIndex = 4, Height = 25, CustomHeight = true };
             for (int c = 1; c <= totalCols; c++)
             {
-                uint st = c <= 7 ? StyleGroupGeneral : c <= 10 ? StyleGroupH1 : StyleGroupH2;
+                uint st = c <= 7 ? StyleGroupGeneral : c <= 10 ? (h2First ? StyleGroupH2 : StyleGroupH1) : StyleGroupStatus;
                 string txt = c switch
                 {
                     1 => "THÔNG TIN VẬT TƯ, THÔNG SỐ KỸ THUẬT & XƯỞNG SỬ DỤNG",
-                    8 => "TỒN KHO HIỆN TẠI",
+                    8 => h2First ? "TỒN KHO HIỆN TẠI (H2 → H1)" : "TỒN KHO HIỆN TẠI (H1 → H2)",
                     11 => "ĐỊNH MỨC MIN/MAX & ĐỀ XUẤT ĐẶT HÀNG",
                     _ => string.Empty
                 };
@@ -726,9 +746,9 @@ public static class ExcelReportExportEngine
                 "ĐVT",
                 "Nhà sản xuất",
                 "Xưởng sử dụng",
-                "Tồn kho H1",
-                "Tồn kho H2",
-                "Tổng tồn\n(H1 + H2)",
+                h2First ? "Tồn kho H2" : "Tồn kho H1",
+                h2First ? "Tồn kho H1" : "Tồn kho H2",
+                h2First ? "Tổng tồn\n(H2 + H1)" : "Tổng tồn\n(H1 + H2)",
                 "Định mức\nMin",
                 "Định mức\nMax",
                 "Chênh lệch\nso với Min",
@@ -737,12 +757,16 @@ public static class ExcelReportExportEngine
             var headerRow = new Row { RowIndex = 5, Height = 30, CustomHeight = true };
             for (int c = 1; c <= totalCols; c++)
             {
-                uint st = c <= 7 ? StyleColHeaderGeneral : c <= 10 ? StyleColHeaderH1 : StyleColHeaderH2;
+                uint st = c <= 7 ? StyleColHeaderGeneral
+                    : c == 8 ? (h2First ? StyleColHeaderH2 : StyleColHeaderH1)
+                    : c == 9 ? (h2First ? StyleColHeaderH1 : StyleColHeaderH2)
+                    : c == 10 ? StyleColHeaderGeneral
+                    : StyleColHeaderStatus;
                 headerRow.AppendChild(MakeTextCell(c, 5, headers[c - 1], st));
             }
             sheetData.AppendChild(headerRow);
 
-            decimal sumH1 = 0m, sumH2 = 0m, sumSuggested = 0m;
+            decimal sumFirst = 0m, sumSecond = 0m, sumSuggested = 0m;
             uint firstDataRow = 6;
             uint currentRow = firstDataRow;
 
@@ -750,8 +774,10 @@ public static class ExcelReportExportEngine
             {
                 SparePartOverviewItemDto item = items[i];
                 bool odd = (i % 2) == 1;
-                sumH1 += item.TonKhoH1;
-                sumH2 += item.TonKhoH2;
+                decimal firstStock = h2First ? item.TonKhoH2 : item.TonKhoH1;
+                decimal secondStock = h2First ? item.TonKhoH1 : item.TonKhoH2;
+                sumFirst += firstStock;
+                sumSecond += secondStock;
                 sumSuggested += item.SuggestedOrderQty;
 
                 int lines = Math.Max(1, Math.Max(EstimateLines(item.TenVatTu, 30), EstimateLines(item.DacDiemKyThuat, 26)));
@@ -765,8 +791,12 @@ public static class ExcelReportExportEngine
                 row.AppendChild(MakeTextCell(5, currentRow, item.DonVi, odd ? StyleCenterOdd : StyleCenterEven));
                 row.AppendChild(MakeTextCell(6, currentRow, item.NhaSanXuat ?? string.Empty, odd ? StyleCenterOdd : StyleCenterEven));
                 row.AppendChild(MakeTextCell(7, currentRow, item.DanhSachXuong ?? string.Empty, odd ? StyleCenterOdd : StyleCenterEven));
-                row.AppendChild(MakeNumberCell(8, currentRow, item.TonKhoH1, odd ? StyleNumH1Odd : StyleNumH1Even));
-                row.AppendChild(MakeNumberCell(9, currentRow, item.TonKhoH2, odd ? StyleNumH2Odd : StyleNumH2Even));
+                row.AppendChild(MakeNumberCell(
+                    8, currentRow, firstStock,
+                    h2First ? (odd ? StyleNumH2Odd : StyleNumH2Even) : (odd ? StyleNumH1Odd : StyleNumH1Even)));
+                row.AppendChild(MakeNumberCell(
+                    9, currentRow, secondStock,
+                    h2First ? (odd ? StyleNumH1Odd : StyleNumH1Even) : (odd ? StyleNumH2Odd : StyleNumH2Even)));
                 row.AppendChild(MakeFormulaNumberCell(
                     10, currentRow, $"H{currentRow}+I{currentRow}", item.TongTonKho,
                     odd ? StyleNumTotalOdd : StyleNumTotalEven));
@@ -795,6 +825,8 @@ public static class ExcelReportExportEngine
 
             var footerRow = new Row { RowIndex = footerRowIdx, Height = 26, CustomHeight = true };
             string totalLabel = $"TỔNG CỘNG ({items.Count.ToString("N0", CultureInfo.InvariantCulture)} MÃ DƯỚI MIN)";
+            uint firstFooterStyle = h2First ? StyleFooterNumH2 : StyleFooterNumH1;
+            uint secondFooterStyle = h2First ? StyleFooterNumH1 : StyleFooterNumH2;
             for (int c = 1; c <= totalCols; c++)
             {
                 if (c == 1)
@@ -803,15 +835,15 @@ public static class ExcelReportExportEngine
                     footerRow.AppendChild(MakeTextCell(c, footerRowIdx, string.Empty, StyleFooterLabel));
                 else if (c == 8)
                     footerRow.AppendChild(items.Count > 0
-                        ? MakeFormulaNumberCell(8, footerRowIdx, $"SUM(H{firstDataRow}:H{lastDataRow})", sumH1, StyleFooterNumH1)
-                        : MakeNumberCell(8, footerRowIdx, 0m, StyleFooterNumH1));
+                        ? MakeFormulaNumberCell(8, footerRowIdx, $"SUM(H{firstDataRow}:H{lastDataRow})", sumFirst, firstFooterStyle)
+                        : MakeNumberCell(8, footerRowIdx, 0m, firstFooterStyle));
                 else if (c == 9)
                     footerRow.AppendChild(items.Count > 0
-                        ? MakeFormulaNumberCell(9, footerRowIdx, $"SUM(I{firstDataRow}:I{lastDataRow})", sumH2, StyleFooterNumH2)
-                        : MakeNumberCell(9, footerRowIdx, 0m, StyleFooterNumH2));
+                        ? MakeFormulaNumberCell(9, footerRowIdx, $"SUM(I{firstDataRow}:I{lastDataRow})", sumSecond, secondFooterStyle)
+                        : MakeNumberCell(9, footerRowIdx, 0m, secondFooterStyle));
                 else if (c == 10)
                     footerRow.AppendChild(items.Count > 0
-                        ? MakeFormulaNumberCell(10, footerRowIdx, $"SUM(J{firstDataRow}:J{lastDataRow})", sumH1 + sumH2, StyleFooterNum)
+                        ? MakeFormulaNumberCell(10, footerRowIdx, $"SUM(J{firstDataRow}:J{lastDataRow})", sumFirst + sumSecond, StyleFooterNum)
                         : MakeNumberCell(10, footerRowIdx, 0m, StyleFooterNum));
                 else if (c == 14)
                     footerRow.AppendChild(items.Count > 0
@@ -829,6 +861,207 @@ public static class ExcelReportExportEngine
                 new MergeCell { Reference = "H4:J4" },
                 new MergeCell { Reference = "K4:N4" },
                 new MergeCell { Reference = $"A{footerRowIdx}:G{footerRowIdx}" });
+
+            FinalizeSingleSheetWorkbook(wbPart, wsPart, sheetData, colWidths, totalCols, sheetName, lastDataRow, items.Count > 0, mergeCells);
+        }
+
+        return ms.ToArray();
+    }
+
+    public static byte[] BuildPendingMinMaxWorkbook(
+        IReadOnlyList<PendingMinMaxMaterialDto> items,
+        string exportedBy,
+        string? searchFilter,
+        string warehouseScope,
+        DateTimeOffset exportedAtUtc)
+    {
+        string scope = NormalizeWarehouseScope(warehouseScope);
+        bool h2First = scope == "H2";
+        using var ms = new MemoryStream();
+        using (var doc = SpreadsheetDocument.Create(ms, SpreadsheetDocumentType.Workbook, true))
+        {
+            WorkbookPart wbPart = doc.AddWorkbookPart();
+            wbPart.Workbook = new Workbook();
+
+            WorkbookStylesPart stylesPart = wbPart.AddNewPart<WorkbookStylesPart>();
+            stylesPart.Stylesheet = BuildStylesheet();
+            stylesPart.Stylesheet.Save();
+
+            WorksheetPart wsPart = wbPart.AddNewPart<WorksheetPart>();
+            var sheetData = new SheetData();
+
+            string sheetName = scope switch
+            {
+                "H1" => "BO SUNG MIN MAX H1",
+                "H2" => "BO SUNG MIN MAX H2",
+                _ => "BO SUNG MIN MAX"
+            };
+            const int totalCols = 13; // A..M
+            DateTimeOffset vnTime = exportedAtUtc.ToOffset(VietnamUtcOffset);
+
+            double[] colWidths =
+            [
+                0,
+                7,   // A: STT
+                10,  // B: Kho
+                18,  // C: Mã vật tư
+                32,  // D: Tên vật tư
+                30,  // E: Thông số kỹ thuật
+                10,  // F: ĐVT
+                16,  // G: Nhà SX
+                18,  // H: Xưởng sử dụng
+                13,  // I: Tồn H1 (hoặc H2 khi xuất H2)
+                13,  // J: Tồn H2 (hoặc H1 khi xuất H2)
+                15,  // K: Min cần bổ sung
+                15,  // L: Max cần bổ sung
+                22,  // M: Ghi chú
+            ];
+
+            string scopeTitle = scope switch
+            {
+                "H1" => "KHO H1 (HTMV1)",
+                "H2" => "KHO H2 (HTMV2)",
+                _ => "KHO H1 & H2"
+            };
+            sheetData.AppendChild(BuildMergedBannerRow(
+                1, totalCols,
+                $"DANH SÁCH VẬT TƯ CHỜ BỔ SUNG ĐỊNH MỨC MIN / MAX — {scopeTitle}",
+                StyleTitleBanner, 32));
+
+            string filterLabel = string.IsNullOrWhiteSpace(searchFilter)
+                ? "Tất cả vật tư thiếu Min/Max (ô bỏ trống)"
+                : $"Từ khóa: \"{searchFilter.Trim()}\"";
+            string subtitle =
+                $"Ngày xuất: {vnTime:dd/MM/yyyy HH:mm}   |   Người xuất: {exportedBy}   |   Phạm vi: {scopeTitle}   |   Tổng mã chờ bổ sung: {items.Count.ToString("N0", CultureInfo.InvariantCulture)}   |   Bộ lọc: {filterLabel}";
+            sheetData.AppendChild(BuildMergedBannerRow(2, totalCols, subtitle, StyleSubtitle, 21));
+
+            sheetData.AppendChild(new Row { RowIndex = 3, Height = 8, CustomHeight = true });
+
+            var groupRow = new Row { RowIndex = 4, Height = 25, CustomHeight = true };
+            for (int c = 1; c <= totalCols; c++)
+            {
+                uint st = c <= 8 ? StyleGroupGeneral : c <= 10 ? (h2First ? StyleGroupH2 : StyleGroupH1) : StyleGroupStatus;
+                string txt = c switch
+                {
+                    1 => "THÔNG TIN VẬT TƯ & THÔNG SỐ KỸ THUẬT",
+                    9 => h2First ? "TỒN KHO (H2 → H1)" : "TỒN KHO (H1 → H2)",
+                    11 => "ĐỊNH MỨC MIN / MAX CẦN BỔ SUNG",
+                    _ => string.Empty
+                };
+                groupRow.AppendChild(MakeTextCell(c, 4, txt, st));
+            }
+            sheetData.AppendChild(groupRow);
+
+            string[] headers =
+            [
+                "STT",
+                "Kho",
+                "Mã vật tư",
+                "Tên vật tư",
+                "Thông số kỹ thuật",
+                "ĐVT",
+                "Nhà sản xuất",
+                "Xưởng sử dụng",
+                h2First ? "Tồn kho H2" : "Tồn kho H1",
+                h2First ? "Tồn kho H1" : "Tồn kho H2",
+                "Định mức Min\n(cần bổ sung)",
+                "Định mức Max\n(cần bổ sung)",
+                "Ghi chú"
+            ];
+            var headerRow = new Row { RowIndex = 5, Height = 30, CustomHeight = true };
+            for (int c = 1; c <= totalCols; c++)
+            {
+                uint st = c <= 8 ? StyleColHeaderGeneral
+                    : c == 9 ? (h2First ? StyleColHeaderH2 : StyleColHeaderH1)
+                    : c == 10 ? (h2First ? StyleColHeaderH1 : StyleColHeaderH2)
+                    : StyleColHeaderStatus;
+                headerRow.AppendChild(MakeTextCell(c, 5, headers[c - 1], st));
+            }
+            sheetData.AppendChild(headerRow);
+
+            decimal sumFirst = 0m, sumSecond = 0m;
+            uint firstDataRow = 6;
+            uint currentRow = firstDataRow;
+
+            for (int i = 0; i < items.Count; i++)
+            {
+                PendingMinMaxMaterialDto item = items[i];
+                bool odd = (i % 2) == 1;
+                decimal firstStock = h2First ? item.TonKhoH2 : item.TonKhoH1;
+                decimal secondStock = h2First ? item.TonKhoH1 : item.TonKhoH2;
+                sumFirst += firstStock;
+                sumSecond += secondStock;
+
+                int lines = Math.Max(1, Math.Max(EstimateLines(item.TenVatTu, 30), EstimateLines(item.DacDiemKyThuat, 28)));
+                double rowHeight = Math.Max(22, Math.Min(60, lines * 15.5 + 6));
+                var row = new Row { RowIndex = currentRow, Height = rowHeight, CustomHeight = true };
+
+                row.AppendChild(MakeNumberCell(1, currentRow, i + 1, odd ? StyleIntCenterOdd : StyleIntCenterEven));
+                row.AppendChild(MakeTextCell(2, currentRow, $"Kho {item.PlantCode}", odd ? StyleCenterOdd : StyleCenterEven));
+                row.AppendChild(MakeTextCell(3, currentRow, item.MaVatTu, odd ? StyleCodeOdd : StyleCodeEven));
+                row.AppendChild(MakeTextCell(4, currentRow, item.TenVatTu, odd ? StyleLeftWrapOdd : StyleLeftWrapEven));
+                row.AppendChild(MakeTextCell(5, currentRow, item.DacDiemKyThuat ?? string.Empty, odd ? StyleLeftWrapOdd : StyleLeftWrapEven));
+                row.AppendChild(MakeTextCell(6, currentRow, item.DonVi, odd ? StyleCenterOdd : StyleCenterEven));
+                row.AppendChild(MakeTextCell(7, currentRow, item.NhaSanXuat ?? string.Empty, odd ? StyleCenterOdd : StyleCenterEven));
+                row.AppendChild(MakeTextCell(8, currentRow, item.XuongSuDung ?? string.Empty, odd ? StyleCenterOdd : StyleCenterEven));
+                row.AppendChild(MakeNumberCell(
+                    9, currentRow, firstStock,
+                    h2First ? (odd ? StyleNumH2Odd : StyleNumH2Even) : (odd ? StyleNumH1Odd : StyleNumH1Even)));
+                row.AppendChild(MakeNumberCell(
+                    10, currentRow, secondStock,
+                    h2First ? (odd ? StyleNumH1Odd : StyleNumH1Even) : (odd ? StyleNumH2Odd : StyleNumH2Even)));
+                if (item.ExistingMinQty.HasValue)
+                    row.AppendChild(MakeNumberCell(11, currentRow, item.ExistingMinQty.Value, odd ? StyleNumGeneralOdd : StyleNumGeneralEven));
+                else
+                    row.AppendChild(MakeTextCell(11, currentRow, string.Empty, StyleStatusBelowMin));
+
+                if (item.ExistingMaxQty.HasValue)
+                    row.AppendChild(MakeNumberCell(12, currentRow, item.ExistingMaxQty.Value, odd ? StyleNumGeneralOdd : StyleNumGeneralEven));
+                else
+                    row.AppendChild(MakeTextCell(12, currentRow, string.Empty, StyleStatusBelowMin));
+
+                row.AppendChild(MakeTextCell(13, currentRow, item.Note ?? string.Empty, odd ? StyleLeftWrapOdd : StyleLeftWrapEven));
+
+                sheetData.AppendChild(row);
+                GrowWidth(colWidths, 3, item.MaVatTu, 14, 24);
+                GrowWidth(colWidths, 4, item.TenVatTu, 26, 44);
+                GrowWidth(colWidths, 5, item.DacDiemKyThuat, 24, 44);
+                currentRow++;
+            }
+
+            uint lastDataRow = items.Count > 0 ? currentRow - 1 : firstDataRow;
+            uint footerRowIdx = items.Count > 0 ? currentRow : firstDataRow;
+            var footerRow = new Row { RowIndex = footerRowIdx, Height = 26, CustomHeight = true };
+            string totalLabel = $"TỔNG CỘNG ({items.Count.ToString("N0", CultureInfo.InvariantCulture)} MÃ CHỜ BỔ SUNG MIN/MAX)";
+            uint firstFooterStyle = h2First ? StyleFooterNumH2 : StyleFooterNumH1;
+            uint secondFooterStyle = h2First ? StyleFooterNumH1 : StyleFooterNumH2;
+
+            for (int c = 1; c <= totalCols; c++)
+            {
+                if (c == 1)
+                    footerRow.AppendChild(MakeTextCell(c, footerRowIdx, totalLabel, StyleFooterLabel));
+                else if (c <= 8)
+                    footerRow.AppendChild(MakeTextCell(c, footerRowIdx, string.Empty, StyleFooterLabel));
+                else if (c == 9)
+                    footerRow.AppendChild(items.Count > 0
+                        ? MakeFormulaNumberCell(9, footerRowIdx, $"SUM(I{firstDataRow}:I{lastDataRow})", sumFirst, firstFooterStyle)
+                        : MakeNumberCell(9, footerRowIdx, 0m, firstFooterStyle));
+                else if (c == 10)
+                    footerRow.AppendChild(items.Count > 0
+                        ? MakeFormulaNumberCell(10, footerRowIdx, $"SUM(J{firstDataRow}:J{lastDataRow})", sumSecond, secondFooterStyle)
+                        : MakeNumberCell(10, footerRowIdx, 0m, secondFooterStyle));
+                else
+                    footerRow.AppendChild(MakeTextCell(c, footerRowIdx, string.Empty, StyleFooterEmpty));
+            }
+            sheetData.AppendChild(footerRow);
+
+            var mergeCells = new MergeCells(
+                new MergeCell { Reference = "A1:M1" },
+                new MergeCell { Reference = "A2:M2" },
+                new MergeCell { Reference = "A4:H4" },
+                new MergeCell { Reference = "I4:J4" },
+                new MergeCell { Reference = "K4:M4" },
+                new MergeCell { Reference = $"A{footerRowIdx}:H{footerRowIdx}" });
 
             FinalizeSingleSheetWorkbook(wbPart, wsPart, sheetData, colWidths, totalCols, sheetName, lastDataRow, items.Count > 0, mergeCells);
         }

@@ -36,6 +36,17 @@ public sealed record StaffMemberOptionDto(
     string Role,
     string HomePlantCode);
 
+public sealed record StaffTaskPerfStatDto(
+    Guid UserId,
+    string Username,
+    string FullName,
+    string Role,
+    int Total,
+    int OnTimeCount,
+    int CompletedLateCount,
+    int OverdueCount,
+    int InProgressCount);
+
 public sealed record CreateDailyTaskRequest(
     string WorkDate,
     string Title,

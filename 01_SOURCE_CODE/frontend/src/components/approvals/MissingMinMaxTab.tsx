@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Download,
   ExternalLink,
   Gauge,
   Layers,
@@ -12,6 +13,7 @@ import {
   Save,
   Search,
 } from 'lucide-react';
+import { triggerBlobDownload } from '../../api/client';
 import { wmsApi } from '../../api/wmsApi';
 import { useAuth } from '../../contexts/AuthContext';
 import type { PendingMinMaxMaterialDto } from '../../types/wms';
@@ -66,6 +68,7 @@ export function MissingMinMaxTab({ reloadNonce, onPendingCountChange }: MissingM
   const [checkedIds, setCheckedIds] = useState<number[]>([]);
   const [savingId, setSavingId] = useState<number | null>(null);
   const [bulkSaving, setBulkSaving] = useState(false);
+  const [exportingXlsx, setExportingXlsx] = useState(false);
 
   // Bulk preset modal for checked rows
   const [showBulkModal, setShowBulkModal] = useState(false);
@@ -294,6 +297,36 @@ export function MissingMinMaxTab({ reloadNonce, onPendingCountChange }: MissingM
     }
   };
 
+  const handleExportXlsx = async () => {
+    setExportingXlsx(true);
+    try {
+      const { blob, filename } = await wmsApi.exportPendingMinMaxXlsx({
+        q: debouncedQ || undefined,
+        warehouse: selectedWarehouse,
+      });
+      triggerBlobDownload(blob, filename);
+      const scopeLabel =
+        selectedWarehouse === 'H1'
+          ? 'Kho H1 (HTMV1)'
+          : selectedWarehouse === 'H2'
+            ? 'Kho H2 (HTMV2)'
+            : 'Kho H1 & H2';
+      pushToast(
+        'success',
+        `Đã xuất Excel danh sách Bổ sung Min/Max (${scopeLabel})`,
+        `File: ${filename}`,
+      );
+    } catch (err) {
+      pushToast(
+        'error',
+        'Xuất Excel danh sách Bổ sung Min/Max thất bại',
+        err instanceof Error ? err.message : undefined,
+      );
+    } finally {
+      setExportingXlsx(false);
+    }
+  };
+
   const handleCancelRow = async (row: PendingMinMaxMaterialDto) => {
     setSavingId(row.minmax_id);
     try {
@@ -370,6 +403,16 @@ export function MissingMinMaxTab({ reloadNonce, onPendingCountChange }: MissingM
           />
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2 md:col-span-3">
+          <Button
+            size="sm"
+            variant="secondary"
+            loading={exportingXlsx}
+            onClick={() => void handleExportXlsx()}
+            icon={<Download className="h-3.5 w-3.5" />}
+            title="Xuất Excel danh sách vật tư chờ bổ sung Min/Max theo phạm vi kho đang chọn"
+          >
+            Xuất Excel
+          </Button>
           {canEditMinMax && filledCountOnPage > 0 && (
             <Button
               size="sm"

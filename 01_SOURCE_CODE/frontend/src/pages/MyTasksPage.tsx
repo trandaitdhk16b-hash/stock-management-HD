@@ -35,6 +35,7 @@ import type {
   StaffDailyTaskDto,
   StaffDailyTaskSummaryDto,
   StaffMemberOptionDto,
+  StaffTaskPerfStatDto,
   UpdateOrderPayload,
   WarehouseFilter,
 } from '../types/wms';
@@ -82,12 +83,33 @@ const SCHEDULE_STATUS_FILTER_OPTIONS = [
   { value: 'COMPLETED_LATE', label: 'Hoàn thành chậm' },
 ];
 
+function formatLocalIsoDate(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
 function getTodayIsoDate(): string {
+  return formatLocalIsoDate(new Date());
+}
+
+function getWeekRangeIsoDates(): { from: string; to: string } {
   const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
+  const day = now.getDay(); // 0=Sun..6=Sat
+  const diffToMon = day === 0 ? -6 : 1 - day;
+  const mon = new Date(now);
+  mon.setDate(now.getDate() + diffToMon);
+  const sun = new Date(mon);
+  sun.setDate(mon.getDate() + 6);
+  return { from: formatLocalIsoDate(mon), to: formatLocalIsoDate(sun) };
+}
+
+function getMonthRangeIsoDates(): { from: string; to: string } {
+  const now = new Date();
+  const start = new Date(now.getFullYear(), now.getMonth(), 1);
+  const end = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+  return { from: formatLocalIsoDate(start), to: formatLocalIsoDate(end) };
 }
 
 function getDefaultDeadlineLocal(): string {
@@ -159,14 +181,37 @@ export function MyTasksPage() {
   const [tasks, setTasks] = useState<StaffDailyTaskDto[]>([]);
   const [summary, setSummary] = useState<StaffDailyTaskSummaryDto>(EMPTY_SUMMARY);
   const [staffOptions, setStaffOptions] = useState<StaffMemberOptionDto[]>([]);
+  const [staffStats, setStaffStats] = useState<StaffTaskPerfStatDto[]>([]);
   const [tasksLoading, setTasksLoading] = useState(false);
 
-  const [filterDate, setFilterDate] = useState('');
+  const [datePreset, setDatePreset] = useState<'all' | 'today' | 'week' | 'month' | 'custom'>('all');
+  const [filterFromDate, setFilterFromDate] = useState('');
+  const [filterToDate, setFilterToDate] = useState('');
   const [filterStaffId, setFilterStaffId] = useState('');
   const [filterScheduleStatus, setFilterScheduleStatus] = useState('ALL');
   const [taskSearchText, setTaskSearchText] = useState('');
   const [taskDebouncedQ, setTaskDebouncedQ] = useState('');
   const dailyTableRef = useRef<HTMLDivElement>(null);
+
+  const applyDatePreset = (preset: 'all' | 'today' | 'week' | 'month') => {
+    setDatePreset(preset);
+    if (preset === 'all') {
+      setFilterFromDate('');
+      setFilterToDate('');
+    } else if (preset === 'today') {
+      const t = getTodayIsoDate();
+      setFilterFromDate(t);
+      setFilterToDate(t);
+    } else if (preset === 'week') {
+      const w = getWeekRangeIsoDates();
+      setFilterFromDate(w.from);
+      setFilterToDate(w.to);
+    } else {
+      const m = getMonthRangeIsoDates();
+      setFilterFromDate(m.from);
+      setFilterToDate(m.to);
+    }
+  };
 
   // Create / Edit Task Modal
   const [taskModalMode, setTaskModalMode] = useState<'create' | 'edit' | null>(null);
@@ -215,7 +260,8 @@ export function MyTasksPage() {
         const res = await wmsApi.getDailyTasks(
           {
             user_id: isAdmin && filterStaffId ? filterStaffId : undefined,
-            work_date: filterDate || undefined,
+            from_date: filterFromDate || undefined,
+            to_date: filterToDate || undefined,
             warehouse: selectedWarehouse,
             schedule_status: filterScheduleStatus,
             q: taskDebouncedQ || undefined,
@@ -226,6 +272,7 @@ export function MyTasksPage() {
         setTasks(res.items ?? []);
         setSummary(res.summary ?? EMPTY_SUMMARY);
         setStaffOptions(res.staff_options ?? []);
+        setStaffStats(res.staff_stats ?? []);
       } catch (err) {
         if (signal?.aborted || (err instanceof Error && err.name === 'AbortError')) return;
         pushToast(
@@ -242,7 +289,8 @@ export function MyTasksPage() {
     [
       isAdmin,
       filterStaffId,
-      filterDate,
+      filterFromDate,
+      filterToDate,
       selectedWarehouse,
       filterScheduleStatus,
       taskDebouncedQ,
@@ -306,7 +354,7 @@ export function MyTasksPage() {
   const openCreateTaskModal = () => {
     setEditingTask(null);
     setTaskModalMode('create');
-    setFormWorkDate(filterDate || getTodayIsoDate());
+    setFormWorkDate(filterFromDate || getTodayIsoDate());
     setFormAssignedUserId(user?.user_id ?? '');
     setFormTitle('');
     setFormDescription('');
@@ -586,69 +634,136 @@ export function MyTasksPage() {
             </span>
           </div>
 
-          {/* Filters */}
-          <div className="grid gap-3 rounded-xl border border-[#1E2D4A] bg-[#111B2E] p-3.5 md:grid-cols-12">
-            <div className="md:col-span-3">
-              <div className="flex gap-1.5">
-                <Input
-                  type="date"
-                  value={filterDate}
-                  onChange={(e) => setFilterDate(e.target.value)}
-                  aria-label="Lọc theo ngày làm việc"
-                />
-                {filterDate ? (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => setFilterDate('')}
-                    title="Xem tất cả các ngày"
-                  >
-                    Tất cả
-                  </Button>
-                ) : (
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => setFilterDate(getTodayIsoDate())}
-                    title="Lọc riêng ngày hôm nay"
-                  >
-                    Hôm nay
+          {/* Admin Per-Staff KPI Overview (click card to filter) */}
+          {isAdmin && staffStats.length > 0 && (
+            <div className="rounded-xl border border-[#1E2D4A] bg-[#111B2E] p-3.5">
+              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-semibold text-[#F1F5F9]">
+                  <Users className="h-4 w-4 text-[#A855F7]" />
+                  <span>Tổng hợp tiến độ theo từng nhân sự ({staffStats.length})</span>
+                </div>
+                {filterStaffId && (
+                  <Button size="sm" variant="ghost" onClick={() => setFilterStaffId('')}>
+                    Hiện tất cả nhân sự
                   </Button>
                 )}
               </div>
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                {staffStats.map((st) => {
+                  const selected = filterStaffId === st.user_id;
+                  return (
+                    <button
+                      key={st.user_id}
+                      type="button"
+                      onClick={() => setFilterStaffId(selected ? '' : st.user_id)}
+                      className={`rounded-lg border p-2.5 text-left transition-colors ${
+                        selected
+                          ? 'border-[#3B82F6] bg-[#1D4ED8]/20'
+                          : 'border-[#1E2D4A] bg-[#090F1C] hover:border-[#3B82F6]/50'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate text-xs font-semibold text-[#F1F5F9]">
+                          {st.full_name}
+                        </span>
+                        <Badge variant={st.overdue_count > 0 ? 'danger' : 'info'}>
+                          {st.total} việc
+                        </Badge>
+                      </div>
+                      <div className="mt-1.5 flex flex-wrap gap-2 text-[10px]">
+                        <span className="text-[#10B981]">Đúng hạn: {st.on_time_count}</span>
+                        <span className="text-[#F59E0B]">Chậm: {st.completed_late_count}</span>
+                        <span className="text-[#60A5FA]">Đang làm: {st.in_progress_count}</span>
+                        <span className="text-[#EF4444]">Quá hạn: {st.overdue_count}</span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
+          )}
 
-            {isAdmin && (
-              <div className="md:col-span-3">
-                <Select
-                  value={filterStaffId}
-                  onChange={(e) => setFilterStaffId(e.target.value)}
-                  options={[
-                    { value: '', label: 'Nhân sự: Tất cả' },
-                    ...staffOptions.map((s) => ({
-                      value: s.user_id,
-                      label: `${s.full_name} (${s.username})`,
-                    })),
-                  ]}
+          {/* Filters (Ngày / Tuần / Tháng + Khoảng ngày + Nhân sự + Tiến độ) */}
+          <div className="space-y-3 rounded-xl border border-[#1E2D4A] bg-[#111B2E] p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="mr-1 text-[11px] font-medium text-[#94A3B8]">Kỳ báo cáo:</span>
+                {(
+                  [
+                    { id: 'today', label: 'Hôm nay' },
+                    { id: 'week', label: 'Tuần này' },
+                    { id: 'month', label: 'Tháng này' },
+                    { id: 'all', label: 'Tất cả' },
+                  ] as const
+                ).map((p) => (
+                  <Button
+                    key={p.id}
+                    size="sm"
+                    variant={datePreset === p.id ? 'primary' : 'secondary'}
+                    onClick={() => applyDatePreset(p.id)}
+                  >
+                    {p.label}
+                  </Button>
+                ))}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Input
+                  type="date"
+                  value={filterFromDate}
+                  onChange={(e) => {
+                    setFilterFromDate(e.target.value);
+                    setDatePreset('custom');
+                  }}
+                  aria-label="Từ ngày"
+                  title="Từ ngày"
+                />
+                <span className="text-xs text-[#64748B]">→</span>
+                <Input
+                  type="date"
+                  value={filterToDate}
+                  onChange={(e) => {
+                    setFilterToDate(e.target.value);
+                    setDatePreset('custom');
+                  }}
+                  aria-label="Đến ngày"
+                  title="Đến ngày"
                 />
               </div>
-            )}
-
-            <div className={isAdmin ? 'md:col-span-3' : 'md:col-span-4'}>
-              <Select
-                value={filterScheduleStatus}
-                onChange={(e) => setFilterScheduleStatus(e.target.value)}
-                options={SCHEDULE_STATUS_FILTER_OPTIONS}
-              />
             </div>
 
-            <div className={isAdmin ? 'md:col-span-3' : 'md:col-span-5'}>
-              <Input
-                value={taskSearchText}
-                onChange={(e) => setTaskSearchText(e.target.value)}
-                leftIcon={<Search className="h-3.5 w-3.5" />}
-                placeholder="Tìm nội dung công việc, kết quả..."
-              />
+            <div className="grid gap-3 md:grid-cols-12">
+              {isAdmin && (
+                <div className="md:col-span-4">
+                  <Select
+                    value={filterStaffId}
+                    onChange={(e) => setFilterStaffId(e.target.value)}
+                    options={[
+                      { value: '', label: 'Nhân sự: Tất cả' },
+                      ...staffOptions.map((s) => ({
+                        value: s.user_id,
+                        label: `${s.full_name} (${s.username})`,
+                      })),
+                    ]}
+                  />
+                </div>
+              )}
+
+              <div className={isAdmin ? 'md:col-span-4' : 'md:col-span-5'}>
+                <Select
+                  value={filterScheduleStatus}
+                  onChange={(e) => setFilterScheduleStatus(e.target.value)}
+                  options={SCHEDULE_STATUS_FILTER_OPTIONS}
+                />
+              </div>
+
+              <div className={isAdmin ? 'md:col-span-4' : 'md:col-span-7'}>
+                <Input
+                  value={taskSearchText}
+                  onChange={(e) => setTaskSearchText(e.target.value)}
+                  leftIcon={<Search className="h-3.5 w-3.5" />}
+                  placeholder="Tìm nội dung công việc, kết quả..."
+                />
+              </div>
             </div>
           </div>
 

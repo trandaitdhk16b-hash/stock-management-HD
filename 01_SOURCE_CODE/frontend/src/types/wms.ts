@@ -741,11 +741,24 @@ export interface StaffMemberOptionDto {
   home_plant_code: PlantScope | string;
 }
 
+export interface StaffTaskPerfStatDto {
+  user_id: string;
+  username: string;
+  full_name: string;
+  role: UserRole | string;
+  total: number;
+  on_time_count: number;
+  completed_late_count: number;
+  overdue_count: number;
+  in_progress_count: number;
+}
+
 export interface DailyTasksListResponse {
   is_admin: boolean;
   summary: StaffDailyTaskSummaryDto;
   items: StaffDailyTaskDto[];
   staff_options: StaffMemberOptionDto[];
+  staff_stats?: StaffTaskPerfStatDto[];
 }
 
 export interface CreateDailyTaskPayload {

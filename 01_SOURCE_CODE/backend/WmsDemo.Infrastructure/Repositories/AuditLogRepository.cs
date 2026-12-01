@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Npgsql;
 using WmsDemo.Core.Domain;
@@ -8,13 +9,17 @@ namespace WmsDemo.Infrastructure.Repositories;
 
 public sealed class AuditLogRepository(IDbConnectionFactory dbFactory)
 {
+    private static readonly TimeSpan VietnamOffset = TimeSpan.FromHours(7);
+
     public async Task<(int Total, IReadOnlyList<AuditLogItemDto> Items)> GetAuditLogsAsync(
         string? action,
         string? q,
         int page,
         int pageSize,
         CancellationToken ct = default,
-        string? warehouse = null)
+        string? warehouse = null,
+        string? fromDate = null,
+        string? toDate = null)
     {
         int safePage = Math.Max(1, page);
         int safeSize = Math.Clamp(pageSize, 1, 200);
@@ -34,6 +39,22 @@ public sealed class AuditLogRepository(IDbConnectionFactory dbFactory)
         {
             where.Add("UPPER(a.action_code) = UPPER(@action)");
             parameters.Add(("action", action.Trim()));
+        }
+
+        if (!string.IsNullOrWhiteSpace(fromDate)
+            && DateOnly.TryParseExact(fromDate.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly parsedFrom))
+        {
+            var fromUtc = new DateTimeOffset(parsedFrom.ToDateTime(TimeOnly.MinValue), VietnamOffset).ToUniversalTime();
+            where.Add("a.created_at >= @from_utc");
+            parameters.Add(("from_utc", fromUtc));
+        }
+
+        if (!string.IsNullOrWhiteSpace(toDate)
+            && DateOnly.TryParseExact(toDate.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly parsedTo))
+        {
+            var toExclusiveUtc = new DateTimeOffset(parsedTo.AddDays(1).ToDateTime(TimeOnly.MinValue), VietnamOffset).ToUniversalTime();
+            where.Add("a.created_at < @to_utc");
+            parameters.Add(("to_utc", toExclusiveUtc));
         }
 
         if (!string.IsNullOrWhiteSpace(q))

@@ -415,6 +415,35 @@ export function ApprovalsPage() {
     message: string;
   } | null>(null);
 
+  // Tab 4: Audit Log date range filters (YYYY-MM-DD)
+  const [auditFromDate, setAuditFromDate] = useState('');
+  const [auditToDate, setAuditToDate] = useState('');
+
+  const applyAuditDatePreset = (preset: 'today' | '7days' | 'month' | 'clear') => {
+    if (preset === 'clear') {
+      setAuditFromDate('');
+      setAuditToDate('');
+      return;
+    }
+    const now = new Date();
+    const fmt = (d: Date) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const todayStr = fmt(now);
+    if (preset === 'today') {
+      setAuditFromDate(todayStr);
+      setAuditToDate(todayStr);
+    } else if (preset === '7days') {
+      const start = new Date(now);
+      start.setDate(start.getDate() - 6);
+      setAuditFromDate(fmt(start));
+      setAuditToDate(todayStr);
+    } else {
+      const start = new Date(now.getFullYear(), now.getMonth(), 1);
+      setAuditFromDate(fmt(start));
+      setAuditToDate(todayStr);
+    }
+  };
+
   // Tab 1: duplicate_material_queue state + inline row selection across cards
   const [dupStatusFilter, setDupStatusFilter] = useState<string>('PENDING');
   const [conflictTypeFilter, setConflictTypeFilter] = useState<string>('ALL');
@@ -528,6 +557,8 @@ export function ApprovalsPage() {
             action: actionFilter.trim() || undefined,
             q: debouncedQ || undefined,
             warehouse: selectedWarehouse,
+            from_date: auditFromDate || undefined,
+            to_date: auditToDate || undefined,
             page: 1,
             page_size: 100,
           });
@@ -564,6 +595,8 @@ export function ApprovalsPage() {
     pendingStatusFilter,
     issueTypeFilter,
     actionFilter,
+    auditFromDate,
+    auditToDate,
     debouncedQ,
     selectedWarehouse,
     reloadNonce,
@@ -1165,13 +1198,50 @@ export function ApprovalsPage() {
         )}
 
         {tab === 'audit' && (
-          <div className="min-w-0 md:col-span-5">
-            <Select
-              value={actionFilter}
-              onChange={(e) => setActionFilter(e.target.value)}
-              options={AUDIT_ACTION_FILTER_OPTIONS}
-            />
-          </div>
+          <>
+            <div className="min-w-0 md:col-span-3">
+              <Select
+                value={actionFilter}
+                onChange={(e) => setActionFilter(e.target.value)}
+                options={AUDIT_ACTION_FILTER_OPTIONS}
+              />
+            </div>
+            <div className="min-w-0 md:col-span-2">
+              <Input
+                type="date"
+                value={auditFromDate}
+                onChange={(e) => setAuditFromDate(e.target.value)}
+                aria-label="Nhật ký từ ngày"
+                title="Từ ngày"
+              />
+            </div>
+            <div className="min-w-0 md:col-span-2">
+              <Input
+                type="date"
+                value={auditToDate}
+                onChange={(e) => setAuditToDate(e.target.value)}
+                aria-label="Nhật ký đến ngày"
+                title="Đến ngày"
+              />
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5 md:col-span-12">
+              <span className="text-[11px] text-[#64748B]">Chọn nhanh khoảng ngày:</span>
+              <Button size="sm" variant="secondary" onClick={() => applyAuditDatePreset('today')}>
+                Hôm nay
+              </Button>
+              <Button size="sm" variant="secondary" onClick={() => applyAuditDatePreset('7days')}>
+                7 ngày qua
+              </Button>
+              <Button size="sm" variant="secondary" onClick={() => applyAuditDatePreset('month')}>
+                Tháng này
+              </Button>
+              {(auditFromDate || auditToDate) && (
+                <Button size="sm" variant="ghost" onClick={() => applyAuditDatePreset('clear')}>
+                  Xóa lọc ngày
+                </Button>
+              )}
+            </div>
+          </>
         )}
       </div>
       )}

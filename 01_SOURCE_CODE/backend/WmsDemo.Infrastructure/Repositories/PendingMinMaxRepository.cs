@@ -590,6 +590,63 @@ public sealed class PendingMinMaxRepository(IDbConnectionFactory dbFactory)
         }
     }
 
+    public async Task<IReadOnlyList<PendingMinMaxMaterialDto>> GetAllPendingForExportAsync(
+        string? warehouse,
+        string? q,
+        CancellationToken ct = default)
+    {
+        await using var conn = await dbFactory.OpenConnectionAsync(ct);
+        await EnsureSchemaOnConnectionAsync(conn, null, ct);
+
+        var where = new List<string> { "p.status = 'PENDING'" };
+        var parameters = new List<(string Name, object Value)>();
+
+        string? wh = WarehouseScopeFilter.Normalize(warehouse);
+        if (wh is not null)
+        {
+            where.Add("UPPER(p.plant_code) IN (@wh, 'BOTH')");
+            parameters.Add(("wh", wh));
+        }
+
+        if (!string.IsNullOrWhiteSpace(q))
+        {
+            where.Add("""
+                (
+                    p.ma_vat_tu ILIKE @q
+                    OR p.ten_vat_tu ILIKE @q
+                    OR COALESCE(p.dac_diem_ky_thuat, '') ILIKE @q
+                    OR COALESCE(p.nha_san_xuat, '') ILIKE @q
+                    OR COALESCE(p.xuong_su_dung, '') ILIKE @q
+                )
+                """);
+            parameters.Add(("q", $"%{q.Trim()}%"));
+        }
+
+        string sql = $"""
+            SELECT
+                p.minmax_id, p.batch_id, p.source_row_number, p.plant_code,
+                p.ma_vat_tu, p.ten_vat_tu, p.dac_diem_ky_thuat, p.don_vi, p.nha_san_xuat,
+                p.ton_kho_h1, p.ton_kho_h2, p.existing_min_qty, p.existing_max_qty, p.xuong_su_dung,
+                p.raw_payload::text, p.status, p.resolved_min_qty, p.resolved_max_qty,
+                p.resolved_by, p.note, p.resolved_at, p.created_at
+            FROM pending_minmax_materials p
+            WHERE {string.Join(" AND ", where)}
+            ORDER BY p.plant_code ASC, p.ma_vat_tu ASC
+            LIMIT 50000;
+            """;
+
+        var items = new List<PendingMinMaxMaterialDto>();
+        await using var cmd = new NpgsqlCommand(sql, conn);
+        foreach (var (name, val) in parameters) cmd.Parameters.AddWithValue(name, val);
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        while (await r.ReadAsync(ct))
+        {
+            items.Add(MapRow(r));
+        }
+
+        return items;
+    }
+
     private static PendingMinMaxMaterialDto MapRow(NpgsqlDataReader r) =>
         new(
             MinmaxId: r.GetInt64(0),

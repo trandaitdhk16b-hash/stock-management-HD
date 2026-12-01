@@ -10,7 +10,7 @@ namespace WmsDemo.Api.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/v1/reports")]
-public sealed class ReportsController(SparePartsRepository repo) : ControllerBase
+public sealed class ReportsController(SparePartsRepository repo, PendingMinMaxRepository pendingMinMaxRepo) : ControllerBase
 {
     private const string XlsxContentType =
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -28,7 +28,7 @@ public sealed class ReportsController(SparePartsRepository repo) : ControllerBas
         }
 
         string scope = ExcelReportExportEngine.NormalizeWarehouseScope(warehouse);
-        var (items, isDemoSeedOnly) = await repo.GetAllTheKhoTongForExportAsync(q, ct);
+        var (items, isDemoSeedOnly) = await repo.GetAllTheKhoTongForExportAsync(q, ct, scope);
         string exportedBy = string.IsNullOrWhiteSpace(caller.FullName) ? caller.Username : caller.FullName;
         DateTimeOffset nowUtc = DateTimeOffset.UtcNow;
 
@@ -50,6 +50,7 @@ public sealed class ReportsController(SparePartsRepository repo) : ControllerBas
     public async Task<IActionResult> ExportBelowMinXlsx(
         [FromQuery] string? q,
         [FromQuery] string? workshop,
+        [FromQuery] string? warehouse = "ALL",
         CancellationToken ct = default)
     {
         CallerIdentity? caller = User.ToCallerIdentity();
@@ -58,13 +59,50 @@ public sealed class ReportsController(SparePartsRepository repo) : ControllerBas
             return Unauthorized(new ApiErrorResponse(ErrorCodes.ErrUnauthorized, "Token không hợp lệ."));
         }
 
-        IReadOnlyList<SparePartOverviewItemDto> items = await repo.GetAllBelowMinForExportAsync(q, workshop, ct);
+        string scope = ExcelReportExportEngine.NormalizeWarehouseScope(warehouse);
+        IReadOnlyList<SparePartOverviewItemDto> items = await repo.GetAllBelowMinForExportAsync(q, workshop, ct, scope);
         string exportedBy = string.IsNullOrWhiteSpace(caller.FullName) ? caller.Username : caller.FullName;
         DateTimeOffset nowUtc = DateTimeOffset.UtcNow;
 
-        byte[] xlsxBytes = ExcelReportExportEngine.BuildBelowMinWorkbook(items, exportedBy, q, workshop, nowUtc);
+        byte[] xlsxBytes = ExcelReportExportEngine.BuildBelowMinWorkbook(items, exportedBy, q, workshop, nowUtc, scope);
         string stamp = nowUtc.ToOffset(TimeSpan.FromHours(7)).ToString("yyyyMMdd_HHmm");
-        string fileName = $"BAO_CAO_VAT_TU_DUOI_MIN_{stamp}.xlsx";
+        string scopeSuffix = scope switch
+        {
+            "H1" => "_H1",
+            "H2" => "_H2",
+            _ => "_H1_H2"
+        };
+        string fileName = $"BAO_CAO_VAT_TU_DUOI_MIN{scopeSuffix}_{stamp}.xlsx";
+
+        return File(xlsxBytes, XlsxContentType, fileName);
+    }
+
+    [HttpGet("pending-minmax/export-xlsx")]
+    public async Task<IActionResult> ExportPendingMinMaxXlsx(
+        [FromQuery] string? q,
+        [FromQuery] string? warehouse = "ALL",
+        CancellationToken ct = default)
+    {
+        CallerIdentity? caller = User.ToCallerIdentity();
+        if (caller is null)
+        {
+            return Unauthorized(new ApiErrorResponse(ErrorCodes.ErrUnauthorized, "Token không hợp lệ."));
+        }
+
+        string scope = ExcelReportExportEngine.NormalizeWarehouseScope(warehouse);
+        IReadOnlyList<PendingMinMaxMaterialDto> items = await pendingMinMaxRepo.GetAllPendingForExportAsync(scope, q, ct);
+        string exportedBy = string.IsNullOrWhiteSpace(caller.FullName) ? caller.Username : caller.FullName;
+        DateTimeOffset nowUtc = DateTimeOffset.UtcNow;
+
+        byte[] xlsxBytes = ExcelReportExportEngine.BuildPendingMinMaxWorkbook(items, exportedBy, q, scope, nowUtc);
+        string stamp = nowUtc.ToOffset(TimeSpan.FromHours(7)).ToString("yyyyMMdd_HHmm");
+        string scopeSuffix = scope switch
+        {
+            "H1" => "_H1",
+            "H2" => "_H2",
+            _ => "_H1_H2"
+        };
+        string fileName = $"DANH_SACH_BO_SUNG_MIN_MAX{scopeSuffix}_{stamp}.xlsx";
 
         return File(xlsxBytes, XlsxContentType, fileName);
     }

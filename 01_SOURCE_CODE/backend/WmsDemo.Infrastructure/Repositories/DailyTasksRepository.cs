@@ -46,7 +46,7 @@ public sealed class DailyTasksRepository(IDbConnectionFactory dbFactory)
         _schemaEnsured = true;
     }
 
-    public async Task<(StaffDailyTaskSummaryDto Summary, IReadOnlyList<StaffDailyTaskDto> Items, IReadOnlyList<StaffMemberOptionDto> StaffOptions)> GetTasksAsync(
+    public async Task<(StaffDailyTaskSummaryDto Summary, IReadOnlyList<StaffDailyTaskDto> Items, IReadOnlyList<StaffMemberOptionDto> StaffOptions, IReadOnlyList<StaffTaskPerfStatDto> StaffStats)> GetTasksAsync(
         Guid callerUserId,
         bool isAdmin,
         Guid? filterUserId,
@@ -54,7 +54,9 @@ public sealed class DailyTasksRepository(IDbConnectionFactory dbFactory)
         string? warehouse,
         string? scheduleStatus,
         string? q,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        string? fromDate = null,
+        string? toDate = null)
     {
         await EnsureSchemaAsync(ct);
 
@@ -76,6 +78,19 @@ public sealed class DailyTasksRepository(IDbConnectionFactory dbFactory)
         {
             where.Add("t.work_date = @work_date");
             parameters.Add(("work_date", parsedDate));
+        }
+        else
+        {
+            if (!string.IsNullOrWhiteSpace(fromDate) && DateOnly.TryParseExact(fromDate.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly parsedFrom))
+            {
+                where.Add("t.work_date >= @from_date");
+                parameters.Add(("from_date", parsedFrom));
+            }
+            if (!string.IsNullOrWhiteSpace(toDate) && DateOnly.TryParseExact(toDate.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly parsedTo))
+            {
+                where.Add("t.work_date <= @to_date");
+                parameters.Add(("to_date", parsedTo));
+            }
         }
 
         string? normWh = NormalizeWarehouseScope(warehouse);
@@ -176,7 +191,26 @@ public sealed class DailyTasksRepository(IDbConnectionFactory dbFactory)
             }
         }
 
-        return (summary, filtered, staffOptions);
+        var staffStats = isAdmin
+            ? allItems
+                .GroupBy(t => (t.AssignedUserId, t.AssignedUsername, t.AssignedFullName, t.AssignedRole))
+                .Select(g => new StaffTaskPerfStatDto(
+                    UserId: g.Key.AssignedUserId,
+                    Username: g.Key.AssignedUsername,
+                    FullName: g.Key.AssignedFullName,
+                    Role: g.Key.AssignedRole,
+                    Total: g.Count(),
+                    OnTimeCount: g.Count(x => x.ScheduleStatus == "ON_TIME"),
+                    CompletedLateCount: g.Count(x => x.ScheduleStatus == "COMPLETED_LATE"),
+                    OverdueCount: g.Count(x => x.ScheduleStatus == "OVERDUE"),
+                    InProgressCount: g.Count(x => x.ScheduleStatus == "IN_PROGRESS")))
+                .OrderByDescending(s => s.OverdueCount)
+                .ThenByDescending(s => s.Total)
+                .ThenBy(s => s.FullName, StringComparer.OrdinalIgnoreCase)
+                .ToList()
+            : new List<StaffTaskPerfStatDto>();
+
+        return (summary, filtered, staffOptions, staffStats);
     }
 
     public async Task<StaffDailyTaskDto> CreateTaskAsync(

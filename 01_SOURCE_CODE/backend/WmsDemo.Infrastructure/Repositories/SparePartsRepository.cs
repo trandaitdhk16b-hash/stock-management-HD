@@ -604,21 +604,34 @@ public sealed class SparePartsRepository(IDbConnectionFactory dbFactory)
               """
             : "ORDER BY v.stt ASC NULLS LAST, v.ma_vat_tu ASC";
 
+        string? wh = WarehouseScopeFilter.Normalize(warehouse);
+        string plantProfileJoin = wh is not null
+            ? $"LEFT JOIN material_plant_profiles mpp_sel ON mpp_sel.ma_vat_tu = v.ma_vat_tu AND mpp_sel.plant_code = '{wh}'"
+            : string.Empty;
+        string tenExpr = wh is not null
+            ? "COALESCE(NULLIF(mpp_sel.ten_vat_tu_rieng, ''), v.ten_vat_tu)"
+            : "v.ten_vat_tu";
+        string specExpr = wh is not null
+            ? "COALESCE(NULLIF(mpp_sel.dac_diem_ky_thuat_rieng, ''), v.dac_diem_ky_thuat)"
+            : "v.dac_diem_ky_thuat";
+
         string countSql = $"SELECT COUNT(*)::int FROM v_the_kho_tong v {whereClause};";
         string dataSql = $"""
             SELECT
-                v.stt, v.ma_vat_tu, v.ten_vat_tu, v.don_vi,
+                v.stt, v.ma_vat_tu, {tenExpr} AS ten_vat_tu, v.don_vi,
                 v.ton_kho_h1, v.ton_kho_h2,
                 v.h1_vi_tri, v.h1_muc_dich, v.h1_nguoi_dat, v.h1_nhom, v.h1_phan_loai, v.h1_thoi_gian_nhap,
                 v.h2_vi_tri, v.h2_muc_dich, v.h2_nguoi_dat, v.h2_nhom, v.h2_md, v.h2_phan_loai, v.h2_thoi_gian_nhap,
-                v.dac_diem_ky_thuat
+                {specExpr} AS dac_diem_ky_thuat
             FROM v_the_kho_tong v
+            {plantProfileJoin}
             {whereClause}
             {tkOrderBy}
             LIMIT @limit OFFSET @offset;
             """;
 
         await using var conn = await dbFactory.OpenConnectionAsync(ct);
+        await PendingMinMaxRepository.EnsureSchemaOnConnectionAsync(conn, null, ct);
 
         int total;
         await using (var cntCmd = new NpgsqlCommand(countSql, conn))
@@ -673,15 +686,23 @@ public sealed class SparePartsRepository(IDbConnectionFactory dbFactory)
 
     public async Task<(IReadOnlyList<TheKhoTongExportRowDto> Items, bool IsDemoSeedOnly)> GetAllTheKhoTongForExportAsync(
         string? q,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        string? warehouse = null)
     {
-        string whereClause = string.Empty;
+        var where = new List<string>();
         string? searchPattern = null;
+
+        string? wh = WarehouseScopeFilter.Normalize(warehouse);
+        string? scopeSql = WarehouseScopeFilter.BuildTheKhoScopeSql(wh, "v");
+        if (scopeSql is not null)
+        {
+            where.Add(scopeSql);
+        }
 
         if (!string.IsNullOrWhiteSpace(q))
         {
-            whereClause = """
-                WHERE (
+            where.Add("""
+                (
                     v.ma_vat_tu ILIKE @q
                     OR v.ten_vat_tu ILIKE @q
                     OR COALESCE(v.dac_diem_ky_thuat, '') ILIKE @q
@@ -697,9 +718,23 @@ public sealed class SparePartsRepository(IDbConnectionFactory dbFactory)
                     OR COALESCE(v.h2_md, '') ILIKE @q
                     OR COALESCE(v.h2_phan_loai, '') ILIKE @q
                 )
-                """;
+                """);
             searchPattern = $"%{q.Trim()}%";
         }
+
+        string whereClause = where.Count > 0 ? $"WHERE {string.Join(" AND ", where)}" : string.Empty;
+        string tenExpr = wh switch
+        {
+            "H1" => "COALESCE(NULLIF(p1.ten_vat_tu_rieng, ''), v.ten_vat_tu)",
+            "H2" => "COALESCE(NULLIF(p2.ten_vat_tu_rieng, ''), v.ten_vat_tu)",
+            _ => "v.ten_vat_tu"
+        };
+        string specExpr = wh switch
+        {
+            "H1" => "COALESCE(NULLIF(p1.dac_diem_ky_thuat_rieng, ''), v.dac_diem_ky_thuat)",
+            "H2" => "COALESCE(NULLIF(p2.dac_diem_ky_thuat_rieng, ''), v.dac_diem_ky_thuat)",
+            _ => "v.dac_diem_ky_thuat"
+        };
 
         string dataSql = $"""
             WITH open_orders_agg AS (
@@ -719,7 +754,7 @@ public sealed class SparePartsRepository(IDbConnectionFactory dbFactory)
                 SELECT EXISTS(SELECT 1 FROM material_plant_profiles) AS has_plant_profiles
             )
             SELECT
-                v.stt, v.ma_vat_tu, v.ten_vat_tu, v.don_vi,
+                v.stt, v.ma_vat_tu, {tenExpr} AS ten_vat_tu, v.don_vi,
                 v.ton_kho_h1, v.ton_kho_h2,
                 COALESCE(mm.min_qty, 0::numeric(18,4)) AS min_qty,
                 COALESCE(mm.max_qty, 0::numeric(18,4)) AS max_qty,
@@ -731,7 +766,7 @@ public sealed class SparePartsRepository(IDbConnectionFactory dbFactory)
                 oo.latest_status_h2,
                 v.h1_vi_tri, v.h1_muc_dich, v.h1_nguoi_dat, v.h1_nhom, v.h1_phan_loai, v.h1_thoi_gian_nhap,
                 v.h2_vi_tri, v.h2_muc_dich, v.h2_nguoi_dat, v.h2_nhom, v.h2_md, v.h2_phan_loai, v.h2_thoi_gian_nhap,
-                v.dac_diem_ky_thuat,
+                {specExpr} AS dac_diem_ky_thuat,
                 CASE WHEN pf.has_plant_profiles THEN COALESCE(p1.min_qty, 0::numeric(18,4)) ELSE COALESCE(mm.min_qty, 0::numeric(18,4)) END AS min_qty_h1,
                 CASE WHEN pf.has_plant_profiles THEN COALESCE(p1.max_qty, 0::numeric(18,4)) ELSE COALESCE(mm.max_qty, 0::numeric(18,4)) END AS max_qty_h1,
                 CASE WHEN pf.has_plant_profiles THEN COALESCE(p2.min_qty, 0::numeric(18,4)) ELSE COALESCE(mm.min_qty, 0::numeric(18,4)) END AS min_qty_h2,
@@ -755,6 +790,7 @@ public sealed class SparePartsRepository(IDbConnectionFactory dbFactory)
             """;
 
         await using var conn = await dbFactory.OpenConnectionAsync(ct);
+        await PendingMinMaxRepository.EnsureSchemaOnConnectionAsync(conn, null, ct);
 
         bool isDemoSeedOnly = false;
         await using (var demoCmd = new NpgsqlCommand(checkDemoSql, conn))
@@ -811,9 +847,10 @@ public sealed class SparePartsRepository(IDbConnectionFactory dbFactory)
     public async Task<IReadOnlyList<SparePartOverviewItemDto>> GetAllBelowMinForExportAsync(
         string? q,
         string? workshop,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        string? warehouse = null)
     {
-        var (_, items) = await GetOverviewAsync(q, workshop, belowMinOnly: true, page: 1, pageSize: 200, ct);
+        var (_, items) = await GetOverviewAsync(q, workshop, belowMinOnly: true, page: 1, pageSize: 200, ct, warehouse);
         if (items.Count < 200)
         {
             return items;
@@ -824,7 +861,7 @@ public sealed class SparePartsRepository(IDbConnectionFactory dbFactory)
         int page = 2;
         while (all.Count < 50000)
         {
-            var (_, nextItems) = await GetOverviewAsync(q, workshop, belowMinOnly: true, page, pageSize: 200, ct);
+            var (_, nextItems) = await GetOverviewAsync(q, workshop, belowMinOnly: true, page, pageSize: 200, ct, warehouse);
             if (nextItems.Count == 0) break;
             all.AddRange(nextItems);
             if (nextItems.Count < 200) break;
@@ -848,7 +885,8 @@ public sealed class SparePartsRepository(IDbConnectionFactory dbFactory)
             where.Add("""
                 (
                     v.ma_vat_tu ILIKE @q
-                    OR v.ten_vat_tu ILIKE @q
+                    OR COALESCE(NULLIF(p.ten_vat_tu_rieng, ''), v.ten_vat_tu) ILIKE @q
+                    OR COALESCE(NULLIF(p.dac_diem_ky_thuat_rieng, ''), v.dac_diem_ky_thuat, '') ILIKE @q
                     OR COALESCE(v.xuong_su_dung, '') ILIKE @q
                     OR COALESCE(v.muc_dich_su_dung, '') ILIKE @q
                 )
@@ -861,13 +899,18 @@ public sealed class SparePartsRepository(IDbConnectionFactory dbFactory)
 
         string sql = $"""
             SELECT
-                v.plant_code, v.stt, v.ma_vat_tu, v.ten_vat_tu, v.dac_diem_ky_thuat, v.don_vi,
+                v.plant_code, v.stt, v.ma_vat_tu,
+                COALESCE(NULLIF(p.ten_vat_tu_rieng, ''), v.ten_vat_tu) AS ten_vat_tu,
+                COALESCE(NULLIF(p.dac_diem_ky_thuat_rieng, ''), v.dac_diem_ky_thuat) AS dac_diem_ky_thuat,
+                v.don_vi,
                 v.sl_thuc_te_chuyen, v.su_dung_2025, v.su_dung_2026,
                 v.dang_mua_qty, v.ton_kho_h1, v.ton_kho_h2,
                 v.min_qty, v.max_qty, v.sl_can_dat, v.muc_do_uu_tien,
                 v.nguoi_yeu_cau, v.bo_phan_yeu_cau, v.xuong_su_dung,
                 v.muc_dich_su_dung, v.purpose_category, v.ghi_chu
             FROM v_purchase_order_below_min v
+            LEFT JOIN material_plant_profiles p
+                   ON p.ma_vat_tu = v.ma_vat_tu AND p.plant_code = v.plant_code
             WHERE {string.Join(" AND ", where)}
             ORDER BY v.muc_do_uu_tien ASC, v.stt ASC NULLS LAST, v.ma_vat_tu ASC
             LIMIT 50000;
@@ -875,6 +918,7 @@ public sealed class SparePartsRepository(IDbConnectionFactory dbFactory)
 
         var list = new List<PurchaseOrderExportRowDto>();
         await using var conn = await dbFactory.OpenConnectionAsync(ct);
+        await PendingMinMaxRepository.EnsureSchemaOnConnectionAsync(conn, null, ct);
         await using var cmd = new NpgsqlCommand(sql, conn);
         cmd.Parameters.AddWithValue("plant", plant);
         if (!string.IsNullOrWhiteSpace(q))

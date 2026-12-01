@@ -733,15 +733,17 @@ export function MaterialsCatalogPage({ mode }: MaterialsCatalogPageProps) {
     [openMaterialDrawer],
   );
 
-  // Create Material validation & submit
+  // Create Material validation & submit (strictly distinguish empty vs explicit 0)
   const createMinNum = Number(newMinQty);
   const createMaxNum = Number(newMaxQty);
   const createMinMaxError =
-    !Number.isFinite(createMinNum) || createMinNum < 0
-      ? 'Min phải >= 0.'
-      : !Number.isFinite(createMaxNum) || createMaxNum < createMinNum
-        ? 'Max phải >= Min.'
-        : null;
+    newMinQty.trim() === '' || newMaxQty.trim() === ''
+      ? 'Bắt buộc nhập định mức Min và Max (nếu đặt bằng 0, vui lòng điền rõ số 0).'
+      : !Number.isFinite(createMinNum) || createMinNum < 0
+        ? 'Min phải >= 0.'
+        : !Number.isFinite(createMaxNum) || createMaxNum < createMinNum
+          ? 'Max phải >= Min.'
+          : null;
 
   const handleCreateMaterial = async (e: FormEvent) => {
     e.preventDefault();

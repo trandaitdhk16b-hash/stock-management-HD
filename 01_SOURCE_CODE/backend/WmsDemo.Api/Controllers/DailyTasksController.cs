@@ -15,6 +15,8 @@ public sealed class DailyTasksController(DailyTasksRepository repo) : Controller
     public async Task<IActionResult> GetTasks(
         [FromQuery(Name = "user_id")] Guid? userId,
         [FromQuery(Name = "work_date")] string? workDate,
+        [FromQuery(Name = "from_date")] string? fromDate,
+        [FromQuery(Name = "to_date")] string? toDate,
         [FromQuery] string? warehouse,
         [FromQuery(Name = "schedule_status")] string? scheduleStatus,
         [FromQuery] string? q,
@@ -27,15 +29,16 @@ public sealed class DailyTasksController(DailyTasksRepository repo) : Controller
         }
 
         bool isAdmin = RbacPolicy.IsAdmin(caller.Role);
-        var (summary, items, staffOptions) = await repo.GetTasksAsync(
-            caller.UserId, isAdmin, userId, workDate, warehouse, scheduleStatus, q, ct);
+        var (summary, items, staffOptions, staffStats) = await repo.GetTasksAsync(
+            caller.UserId, isAdmin, userId, workDate, warehouse, scheduleStatus, q, ct, fromDate, toDate);
 
         return Ok(new
         {
             is_admin = isAdmin,
             summary,
             items,
-            staff_options = staffOptions
+            staff_options = staffOptions,
+            staff_stats = staffStats
         });
     }
 
