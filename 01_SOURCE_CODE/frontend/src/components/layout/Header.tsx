@@ -47,8 +47,9 @@ export function Header({ onOpenMobileNav }: HeaderProps) {
   const belowMinCount = dashboardSummary?.below_min_count ?? 0;
   const pendingDuplicatesCount = dashboardSummary?.pending_duplicates_count ?? 0;
   const pendingCodesCount = dashboardSummary?.pending_codes_count ?? 0;
+  const pendingMinMaxCount = dashboardSummary?.pending_minmax_count ?? 0;
   const openOrdersCount = dashboardSummary?.open_orders_count ?? 0;
-  const alertCount = belowMinCount + pendingDuplicatesCount + pendingCodesCount;
+  const alertCount = belowMinCount + pendingDuplicatesCount + pendingCodesCount + pendingMinMaxCount;
 
   return (
     <header className="sticky top-0 z-30 flex h-14 min-w-0 items-center justify-between gap-1.5 border-b border-[#1E2D4A] bg-[#090F1C] px-2.5 sm:gap-2 md:px-5">
@@ -187,6 +188,16 @@ export function Header({ onOpenMobileNav }: HeaderProps) {
                   className="w-full rounded-lg border border-[#3B82F6]/35 bg-[#3B82F6]/10 p-2 text-left text-[#60A5FA] hover:bg-[#3B82F6]/15"
                 >
                   <strong>Vật tư chờ gắn mã:</strong> {pendingCodesCount.toLocaleString('en-US')} vật tư chờ cấp mã chính thức.
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenPopover(null);
+                    navigate('/approvals?tab=missing-minmax');
+                  }}
+                  className="w-full rounded-lg border border-[#14B8A6]/35 bg-[#14B8A6]/10 p-2 text-left text-[#5EEAD4] hover:bg-[#14B8A6]/15"
+                >
+                  <strong>Thiếu định mức Min/Max:</strong> {pendingMinMaxCount.toLocaleString('en-US')} vật tư chưa điền Min/Max cần bổ sung.
                 </button>
                 <button
                   type="button"

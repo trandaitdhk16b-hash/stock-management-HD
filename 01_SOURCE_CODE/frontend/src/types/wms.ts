@@ -94,6 +94,7 @@ export interface DashboardSummaryDto {
   received_orders_count?: number;
   pending_duplicates_count: number;
   pending_codes_count?: number;
+  pending_minmax_count?: number;
   workshop_stats: WorkshopStatDto[];
 }
 
@@ -129,6 +130,8 @@ export interface SparePartOverviewDto {
   updated_at?: string | null;
   has_h1_scope?: boolean;
   has_h2_scope?: boolean;
+  thiet_bi_es?: number | string;
+  thuc_te_es?: number | string;
   can_edit_h1?: boolean;
   can_edit_h2?: boolean;
 }
@@ -768,4 +771,63 @@ export interface UpdateDailyTaskPayload {
   status?: 'IN_PROGRESS' | 'COMPLETED' | null;
   result_note?: string | null;
   is_locked?: boolean | null;
+}
+
+/* ==================== PENDING MIN/MAX QUEUE (BỔ SUNG MIN/MAX) ==================== */
+
+export interface PendingMinMaxMaterialDto {
+  minmax_id: number;
+  batch_id: number | null;
+  source_row_number: number | null;
+  plant_code: 'H1' | 'H2' | 'BOTH' | string;
+  ma_vat_tu: string;
+  ten_vat_tu: string;
+  dac_diem_ky_thuat: string | null;
+  don_vi: string;
+  nha_san_xuat: string | null;
+  ton_kho_h1: number;
+  ton_kho_h2: number;
+  existing_min_qty: number | null;
+  existing_max_qty: number | null;
+  xuong_su_dung: string | null;
+  raw_payload_json: string;
+  status: 'PENDING' | 'RESOLVED' | 'CANCELLED' | string;
+  resolved_min_qty: number | null;
+  resolved_max_qty: number | null;
+  resolved_by: string | null;
+  note: string | null;
+  resolved_at: string | null;
+  created_at: string;
+}
+
+export interface PendingMinMaxListResponse {
+  total: number;
+  page: number;
+  page_size: number;
+  pending_count: number;
+  h1_pending_count: number;
+  h2_pending_count: number;
+  items: PendingMinMaxMaterialDto[];
+}
+
+export interface ResolvePendingMinMaxPayload {
+  min_qty: number;
+  max_qty: number;
+  note?: string | null;
+  override_data?: MaterialUpsertOverridePayload | null;
+}
+
+export interface BulkResolvePendingMinMaxPayload {
+  items: Array<{
+    minmax_id: number;
+    min_qty: number;
+    max_qty: number;
+    note?: string | null;
+  }>;
+  note?: string | null;
+}
+
+export interface BulkResolvePendingMinMaxResponse {
+  resolved_count: number;
+  updated_codes: string[];
 }

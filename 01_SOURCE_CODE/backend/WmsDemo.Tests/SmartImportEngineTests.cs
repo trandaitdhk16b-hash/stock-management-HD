@@ -906,6 +906,92 @@ public sealed class SmartImportEngineTests
         Assert.Null(row.H1ThoiGianNhap);
     }
 
+    [Fact]
+    public void SpareH2_FixedHeaders_AB_H2_AC_H1_WithKeyRow4_MapsCorrectlyWithoutEx04Warning()
+    {
+        var rows = new Dictionary<int, IReadOnlyList<CellSpec>>
+        {
+            [4] = [
+                new(1, 1), new(2, 6), new(3, 7), new(4, 36),
+                new(26, 32), new(27, 33), new(28, 34), new(29, 35)
+            ],
+            [5] = [
+                new(1, "Mã vật tư"), new(2, "Tên vật tư"), new(3, "Đặc điểm kỹ thuật"), new(4, "ĐVT"),
+                new(26, "Min"), new(27, "Max"), new(28, "TỒN KHO")
+            ],
+            [6] = [
+                new(28, "H2"), // AB6 fixed text: H2 (holds H2 stock)
+                new(29, "H1")  // AC6 fixed text: H1 (holds H1 stock)
+            ],
+            [7] = [
+                new(1, "05-03-127"), new(2, "Ắc quy"), new(3, "Globe WP7.5-12, 12V/7.5Ah\nHãng Globe"), new(4, "Chiếc"),
+                new(26, 2), new(27, 8), new(28, 12), new(29, 4)
+            ]
+        };
+
+        using MemoryStream ms = BuildWorkbook("Tổng", rows, ["AB5:AC5"]);
+        var (preview, parsedRows) = SmartExcelHeaderTracker.ParseAllRows(ms, "Spare H2.xlsx");
+
+        Assert.Equal(ImportSourceTypes.SPARE_PARTS, preview.DetectedSourceType);
+        Assert.DoesNotContain(preview.Warnings, w => w.Contains("EX-04", StringComparison.OrdinalIgnoreCase));
+
+        DetectedColumnMapping h2Col = Assert.Single(preview.DetectedColumns, c => c.FieldKey == "ton_kho_h2");
+        DetectedColumnMapping h1Col = Assert.Single(preview.DetectedColumns, c => c.FieldKey == "ton_kho_h1");
+        Assert.Equal("AB", h2Col.ExcelCol);
+        Assert.Equal("AC", h1Col.ExcelCol);
+
+        ParsedExcelRow row = Assert.Single(parsedRows);
+        Assert.Equal(12m, row.TonKhoH2);
+        Assert.Equal(4m, row.TonKhoH1);
+        Assert.Equal("Globe WP7.5-12, 12V/7.5Ah\nHãng Globe", row.DacDiemKyThuat);
+    }
+
+    [Fact]
+    public void SpareParts_BlankMinMax_Vs_ExplicitZero_DistinguishesNullFromZero()
+    {
+        var rows = new Dictionary<int, IReadOnlyList<CellSpec>>
+        {
+            [5] = [
+                new(1, "Mã vật tư"), new(2, "Tên vật tư"), new(3, "ĐVT"),
+                new(4, "Min"), new(5, "Max"), new(6, "Tồn H1"), new(7, "Tồn H2")
+            ],
+            [6] = [
+                // Explicit 0 / 0 -> NOT missing Min/Max
+                new(1, "MM-ZERO"), new(2, "Bulong M8"), new(3, "Cái"),
+                new(4, 0), new(5, 0), new(6, 5), new(7, 0)
+            ],
+            [7] = [
+                // Blank Min & Blank Max -> Missing Min/Max
+                new(1, "MM-BLANK"), new(2, "Gioăng cao su"), new(3, "Cái"),
+                new(6, 2), new(7, 3)
+            ],
+            [8] = [
+                // Min = 0, Max = blank -> Missing Max
+                new(1, "MM-HALF"), new(2, "Đệm vênh M10"), new(3, "Cái"),
+                new(4, 0), new(6, 1), new(7, 0)
+            ]
+        };
+
+        using MemoryStream ms = BuildWorkbook("Tổng", rows);
+        var (_, parsedRows) = SmartExcelHeaderTracker.ParseAllRows(ms, "Spare H1.xlsx");
+
+        Assert.Equal(3, parsedRows.Count);
+        ParsedExcelRow zeroRow = parsedRows[0];
+        Assert.Equal(0m, zeroRow.MinQty);
+        Assert.Equal(0m, zeroRow.MaxQty);
+        Assert.False(zeroRow.MinQty is null || zeroRow.MaxQty is null);
+
+        ParsedExcelRow blankRow = parsedRows[1];
+        Assert.Null(blankRow.MinQty);
+        Assert.Null(blankRow.MaxQty);
+        Assert.True(blankRow.MinQty is null || blankRow.MaxQty is null);
+
+        ParsedExcelRow halfRow = parsedRows[2];
+        Assert.Equal(0m, halfRow.MinQty);
+        Assert.Null(halfRow.MaxQty);
+        Assert.True(halfRow.MinQty is null || halfRow.MaxQty is null);
+    }
+
     private static ParsedExcelRow MakeRow(
         int rowNum,
         string? rawCode,

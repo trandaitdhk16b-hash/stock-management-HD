@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace WmsDemo.Core.Domain;
 
@@ -222,7 +223,8 @@ public sealed record DashboardSummaryDto(
     int ReceivedOrdersCount,
     int PendingDuplicatesCount,
     IReadOnlyList<WorkshopStatDto> WorkshopStats,
-    int PendingCodesCount = 0);
+    int PendingCodesCount = 0,
+    [property: JsonPropertyName("pending_minmax_count")] int PendingMinMaxCount = 0);
 
 public sealed record WorkshopDto(
     string WorkshopCode,
@@ -274,7 +276,9 @@ public sealed record SparePartOverviewItemDto(
     decimal SuggestedOrderQty,
     DateTimeOffset? UpdatedAt = null,
     bool HasH1Scope = false,
-    bool HasH2Scope = false);
+    bool HasH2Scope = false,
+    decimal ThietBiEs = 0m,
+    decimal ThucTeEs = 0m);
 
 public sealed record TheKhoTongItemDto(
     int? Stt,

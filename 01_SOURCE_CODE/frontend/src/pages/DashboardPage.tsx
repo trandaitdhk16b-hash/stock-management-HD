@@ -8,6 +8,7 @@ import {
   CheckSquare,
   CopyCheck,
   Factory,
+  Gauge,
   Package,
   RefreshCw,
   ShoppingCart,
@@ -29,9 +30,10 @@ const WORKSHOP_LABELS: Record<string, string> = {
   ASS: 'Assembly (Lắp ráp)',
   QC: 'Quality Control (Kiểm định)',
   ME: 'Maintenance / ME (Bảo trì)',
+  ES: 'Xưởng ES / Cơ điện',
 };
 
-const DEFAULT_WORKSHOP_ORDER = ['BS', 'PS', 'ASS', 'QC', 'ME'];
+const DEFAULT_WORKSHOP_ORDER = ['BS', 'PS', 'ASS', 'QC', 'ME', 'ES'];
 
 const displayWorkshopCode = (code: string) => code;
 
@@ -97,6 +99,7 @@ export function DashboardPage() {
   const receivedOrdersCount = summary?.received_orders_count ?? 0;
   const pendingDuplicatesCount = summary?.pending_duplicates_count ?? 0;
   const pendingCodesCount = summary?.pending_codes_count ?? 0;
+  const pendingMinMaxCount = summary?.pending_minmax_count ?? 0;
 
   return (
     <div className="space-y-5">
@@ -171,8 +174,8 @@ export function DashboardPage() {
         />
       </div>
 
-      {/* Row 2: 5 Orders & Import Queue KPI Cards */}
-      <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+      {/* Row 2: 6 Orders & Queue KPI Cards */}
+      <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         <KpiCard
           title="Đơn dưới Min"
           value={summary ? belowMinOrdersCount.toLocaleString('en-US') : '—'}
@@ -226,6 +229,16 @@ export function DashboardPage() {
           accent={pendingCodesCount > 0 ? 'warning' : 'success'}
           icon={<Tag className="h-4 w-4 text-[#F59E0B]" />}
           onClick={() => navigate('/approvals?tab=pending_codes')}
+        />
+        <KpiCard
+          title="Thiếu Min / Max"
+          value={summary ? pendingMinMaxCount.toLocaleString('en-US') : '—'}
+          subtitle="Vật tư bỏ trống Min/Max cần bổ sung để lưu kho"
+          badgeText="BỔ SUNG MIN/MAX"
+          badgeVariant={pendingMinMaxCount > 0 ? 'info' : 'success'}
+          accent={pendingMinMaxCount > 0 ? 'info' : 'success'}
+          icon={<Gauge className="h-4 w-4 text-[#3B82F6]" />}
+          onClick={() => navigate('/approvals?tab=missing-minmax')}
         />
       </div>
 

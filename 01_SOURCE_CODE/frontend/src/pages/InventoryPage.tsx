@@ -104,14 +104,22 @@ function renderCellText(val: string | null | undefined, maxWidthClass = 'max-w-[
 interface InventoryDesktopRowProps {
   row: Row<InventoryRow>;
   cellPad: string;
+  virtualIndex: number;
+  measureElement: (node: HTMLTableRowElement | null) => void;
 }
 
 const InventoryDesktopRow = memo(function InventoryDesktopRow({
   row,
   cellPad,
+  virtualIndex,
+  measureElement,
 }: InventoryDesktopRowProps) {
   return (
-    <tr className="transition-colors hover:bg-[#16223A]">
+    <tr
+      data-index={virtualIndex}
+      ref={measureElement}
+      className="transition-colors hover:bg-[#16223A]"
+    >
       {row.getVisibleCells().map((cell, idx) => {
         const stickyCellClass =
           idx === 0
@@ -122,7 +130,7 @@ const InventoryDesktopRow = memo(function InventoryDesktopRow({
         return (
           <td
             key={cell.id}
-            className={`border-r border-[#1E2D4A]/40 align-middle text-[#F1F5F9] ${cellPad} ${stickyCellClass}`}
+            className={`border-r border-[#1E2D4A]/40 align-top text-[#F1F5F9] ${cellPad} ${stickyCellClass}`}
           >
             {flexRender(cell.column.columnDef.cell, cell.getContext())}
           </td>
@@ -134,6 +142,7 @@ const InventoryDesktopRow = memo(function InventoryDesktopRow({
 
 interface InventoryMobileCardProps {
   item: InventoryRow;
+  h2First: boolean;
   isEngineer: boolean;
   canEditH1: boolean;
   canEditH2: boolean;
@@ -142,6 +151,7 @@ interface InventoryMobileCardProps {
 
 const InventoryMobileCard = memo(function InventoryMobileCard({
   item,
+  h2First,
   isEngineer,
   canEditH1,
   canEditH2,
@@ -149,6 +159,75 @@ const InventoryMobileCard = memo(function InventoryMobileCard({
 }: InventoryMobileCardProps) {
   const rowCanEditH1 = isEngineer ? false : (item.can_edit_h1 ?? canEditH1);
   const rowCanEditH2 = isEngineer ? false : (item.can_edit_h2 ?? canEditH2);
+  const h1Card = (
+    <div key="h1" className="rounded-lg border border-[#1E2D4A] bg-[#090F1C] p-2 text-[11px]">
+      <div className="flex items-center justify-between">
+        <span className="text-[#94A3B8]">Tồn Kho H1</span>
+        <span className="wms-tabular font-bold text-[#3B82F6]">
+          {formatQty(item.ton_kho_h1)}
+        </span>
+      </div>
+      <p className="mt-1 truncate text-[10px] text-[#94A3B8]">
+        Vị trí: <span className="text-[#F1F5F9]">{item.h1_vi_tri || '—'}</span> • PL:{' '}
+        <span className="text-[#F1F5F9]">{item.h1_phan_loai || '—'}</span>
+      </p>
+      <p className="truncate text-[10px] text-[#64748B]">
+        Người đặt: {item.h1_nguoi_dat || '—'} • Nhóm: {item.h1_nhom || '—'}
+      </p>
+      <div className="mt-1.5">
+        {rowCanEditH1 ? (
+          <Button
+            size="sm"
+            variant="secondary"
+            className="h-7 w-full text-[11px]"
+            onClick={() => onEditStock(item, 'H1')}
+            icon={<Edit3 className="h-3 w-3" />}
+          >
+            Sửa H1
+          </Button>
+        ) : (
+          <Badge variant="neutral" className="w-full justify-center">
+            <Lock className="h-3 w-3" /> Chỉ xem
+          </Badge>
+        )}
+      </div>
+    </div>
+  );
+  const h2Card = (
+    <div key="h2" className="rounded-lg border border-[#1E2D4A] bg-[#090F1C] p-2 text-[11px]">
+      <div className="flex items-center justify-between">
+        <span className="text-[#94A3B8]">Tồn Kho H2</span>
+        <span className="wms-tabular font-bold text-[#14B8A6]">
+          {formatQty(item.ton_kho_h2)}
+        </span>
+      </div>
+      <p className="mt-1 truncate text-[10px] text-[#94A3B8]">
+        Vị trí: <span className="text-[#F1F5F9]">{item.h2_vi_tri || '—'}</span> • MĐ:{' '}
+        <span className="text-[#F1F5F9]">{item.h2_md || '—'}</span>
+      </p>
+      <p className="truncate text-[10px] text-[#64748B]">
+        PL: {item.h2_phan_loai || '—'} • Nhóm: {item.h2_nhom || '—'}
+      </p>
+      <div className="mt-1.5">
+        {rowCanEditH2 ? (
+          <Button
+            size="sm"
+            variant="secondary"
+            className="h-7 w-full text-[11px]"
+            onClick={() => onEditStock(item, 'H2')}
+            icon={<Edit3 className="h-3 w-3" />}
+          >
+            Sửa H2
+          </Button>
+        ) : (
+          <Badge variant="neutral" className="w-full justify-center">
+            <Lock className="h-3 w-3" /> Chỉ xem
+          </Badge>
+        )}
+      </div>
+    </div>
+  );
+
   return (
     <div className="space-y-2.5 p-3.5">
       <div className="flex items-start justify-between gap-2">
@@ -159,79 +238,26 @@ const InventoryMobileCard = memo(function InventoryMobileCard({
           <Badge variant="success">Đủ tồn</Badge>
         )}
       </div>
-      <p className="text-xs font-medium text-[#F1F5F9]">
+      <p className="whitespace-pre-wrap break-words text-xs font-medium text-[#F1F5F9]">
         {item.ten_vat_tu} <span className="text-[#94A3B8]">({item.don_vi})</span>
       </p>
       {item.dac_diem_ky_thuat && (
-        <p className="text-[11px] text-[#94A3B8]" title={item.dac_diem_ky_thuat}>
+        <p className="whitespace-pre-wrap break-words text-[11px] leading-snug text-[#CBD5E1]">
           <span className="text-[#64748B]">TSKT:</span> {item.dac_diem_ky_thuat}
         </p>
       )}
       <div className="grid grid-cols-2 gap-2">
-        <div className="rounded-lg border border-[#1E2D4A] bg-[#090F1C] p-2 text-[11px]">
-          <div className="flex items-center justify-between">
-            <span className="text-[#94A3B8]">Tồn Kho H1</span>
-            <span className="wms-tabular font-bold text-[#3B82F6]">
-              {formatQty(item.ton_kho_h1)}
-            </span>
-          </div>
-          <p className="mt-1 truncate text-[10px] text-[#94A3B8]">
-            Vị trí: <span className="text-[#F1F5F9]">{item.h1_vi_tri || '—'}</span> • PL:{' '}
-            <span className="text-[#F1F5F9]">{item.h1_phan_loai || '—'}</span>
-          </p>
-          <p className="truncate text-[10px] text-[#64748B]">
-            Người đặt: {item.h1_nguoi_dat || '—'} • Nhóm: {item.h1_nhom || '—'}
-          </p>
-          <div className="mt-1.5">
-            {rowCanEditH1 ? (
-              <Button
-                size="sm"
-                variant="secondary"
-                className="h-7 w-full text-[11px]"
-                onClick={() => onEditStock(item, 'H1')}
-                icon={<Edit3 className="h-3 w-3" />}
-              >
-                Sửa H1
-              </Button>
-            ) : (
-              <Badge variant="neutral" className="w-full justify-center">
-                <Lock className="h-3 w-3" /> Chỉ xem
-              </Badge>
-            )}
-          </div>
-        </div>
-        <div className="rounded-lg border border-[#1E2D4A] bg-[#090F1C] p-2 text-[11px]">
-          <div className="flex items-center justify-between">
-            <span className="text-[#94A3B8]">Tồn Kho H2</span>
-            <span className="wms-tabular font-bold text-[#14B8A6]">
-              {formatQty(item.ton_kho_h2)}
-            </span>
-          </div>
-          <p className="mt-1 truncate text-[10px] text-[#94A3B8]">
-            Vị trí: <span className="text-[#F1F5F9]">{item.h2_vi_tri || '—'}</span> • MĐ:{' '}
-            <span className="text-[#F1F5F9]">{item.h2_md || '—'}</span>
-          </p>
-          <p className="truncate text-[10px] text-[#64748B]">
-            PL: {item.h2_phan_loai || '—'} • Nhóm: {item.h2_nhom || '—'}
-          </p>
-          <div className="mt-1.5">
-            {rowCanEditH2 ? (
-              <Button
-                size="sm"
-                variant="secondary"
-                className="h-7 w-full text-[11px]"
-                onClick={() => onEditStock(item, 'H2')}
-                icon={<Edit3 className="h-3 w-3" />}
-              >
-                Sửa H2
-              </Button>
-            ) : (
-              <Badge variant="neutral" className="w-full justify-center">
-                <Lock className="h-3 w-3" /> Chỉ xem
-              </Badge>
-            )}
-          </div>
-        </div>
+        {h2First ? (
+          <>
+            {h2Card}
+            {h1Card}
+          </>
+        ) : (
+          <>
+            {h1Card}
+            {h2Card}
+          </>
+        )}
       </div>
       <div className="flex items-center justify-between rounded bg-[#090F1C] px-2.5 py-1.5 text-[11px] text-[#94A3B8]">
         <span>
@@ -253,6 +279,7 @@ interface InventoryTableSectionProps {
   columns: ColumnDef<InventoryRow, unknown>[];
   loading: boolean;
   density: TableDensity;
+  h2First: boolean;
   page: number;
   pageSize: number;
   total: number;
@@ -270,6 +297,7 @@ const InventoryTableSection = memo(function InventoryTableSection({
   columns,
   loading,
   density,
+  h2First,
   page,
   pageSize,
   total,
@@ -295,14 +323,14 @@ const InventoryTableSection = memo(function InventoryTableSection({
   });
 
   const { rows } = table.getRowModel();
-  const rowHeight = density === 'compact' ? 46 : 56;
+  const rowHeight = density === 'compact' ? 62 : 76;
   const cellPad = density === 'compact' ? 'px-3 py-2' : 'px-3.5 py-3';
 
   const rowVirtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => tableContainerRef.current,
     estimateSize: () => rowHeight,
-    overscan: 12,
+    overscan: 10,
   });
 
   const virtualRows = rowVirtualizer.getVirtualItems();
@@ -378,7 +406,15 @@ const InventoryTableSection = memo(function InventoryTableSection({
                 )}
                 {virtualRows.map((virtualRow) => {
                   const row = rows[virtualRow.index];
-                  return <InventoryDesktopRow key={row.id} row={row} cellPad={cellPad} />;
+                  return (
+                    <InventoryDesktopRow
+                      key={row.id}
+                      row={row}
+                      cellPad={cellPad}
+                      virtualIndex={virtualRow.index}
+                      measureElement={rowVirtualizer.measureElement}
+                    />
+                  );
                 })}
                 {paddingBottom > 0 && (
                   <tr>
@@ -407,6 +443,7 @@ const InventoryTableSection = memo(function InventoryTableSection({
             <InventoryMobileCard
               key={item.ma_vat_tu}
               item={item}
+              h2First={h2First}
               isEngineer={isEngineer}
               canEditH1={canEditH1}
               canEditH2={canEditH2}
@@ -855,36 +892,8 @@ export function InventoryPage() {
     }
   };
 
-  const columns = useMemo<ColumnDef<InventoryRow, unknown>[]>(
-    () => [
-      {
-        accessorKey: 'ma_vat_tu',
-        header: 'Mã vật tư',
-        size: 170,
-        cell: ({ row }) => <CodeCell rawCode={row.original.ma_vat_tu} />,
-      },
-      {
-        accessorKey: 'ten_vat_tu',
-        header: 'Tên vật tư / ĐVT',
-        size: 220,
-        cell: ({ row }) => (
-          <div className="max-w-[210px]">
-            <p className="truncate font-medium text-[#F1F5F9]" title={row.original.ten_vat_tu}>
-              {row.original.ten_vat_tu}
-            </p>
-            <p className="text-[11px] text-[#94A3B8]">
-              ĐVT: {row.original.don_vi}
-              {row.original.danh_sach_xuong ? ` • Xưởng: ${row.original.danh_sach_xuong}` : ''}
-            </p>
-          </div>
-        ),
-      },
-      {
-        accessorKey: 'dac_diem_ky_thuat',
-        header: 'Thông số kỹ thuật',
-        size: 190,
-        cell: ({ row }) => renderCellText(row.original.dac_diem_ky_thuat, 'max-w-[180px]'),
-      },
+  const columns = useMemo<ColumnDef<InventoryRow, unknown>[]>(() => {
+    const h1Cols: ColumnDef<InventoryRow, unknown>[] = [
       {
         accessorKey: 'ton_kho_h1',
         header: 'Tồn kho H1',
@@ -959,6 +968,9 @@ export function InventoryPage() {
           </span>
         ),
       },
+    ];
+
+    const h2Cols: ColumnDef<InventoryRow, unknown>[] = [
       {
         accessorKey: 'ton_kho_h2',
         header: 'Tồn kho H2',
@@ -1039,6 +1051,45 @@ export function InventoryPage() {
           </span>
         ),
       },
+    ];
+
+    const warehouseOrderedCols =
+      selectedWarehouse === 'H2' ? [...h2Cols, ...h1Cols] : [...h1Cols, ...h2Cols];
+
+    return [
+      {
+        accessorKey: 'ma_vat_tu',
+        header: 'Mã vật tư',
+        size: 170,
+        cell: ({ row }) => <CodeCell rawCode={row.original.ma_vat_tu} />,
+      },
+      {
+        accessorKey: 'ten_vat_tu',
+        header: 'Tên vật tư / ĐVT',
+        size: 240,
+        cell: ({ row }) => (
+          <div className="min-w-[200px] max-w-[280px]">
+            <p className="whitespace-pre-wrap break-words font-medium leading-snug text-[#F1F5F9]">
+              {row.original.ten_vat_tu}
+            </p>
+            <p className="mt-0.5 text-[11px] text-[#94A3B8]">
+              ĐVT: {row.original.don_vi}
+              {row.original.danh_sach_xuong ? ` • Xưởng: ${row.original.danh_sach_xuong}` : ''}
+            </p>
+          </div>
+        ),
+      },
+      {
+        accessorKey: 'dac_diem_ky_thuat',
+        header: 'Thông số kỹ thuật',
+        size: 280,
+        cell: ({ row }) => (
+          <div className="min-w-[240px] max-w-[360px] whitespace-pre-wrap break-words leading-snug text-[#CBD5E1]">
+            {row.original.dac_diem_ky_thuat || <span className="text-[#475569]">—</span>}
+          </div>
+        ),
+      },
+      ...warehouseOrderedCols,
       {
         accessorKey: 'tong_ton_kho',
         header: 'Tổng tồn (H1+H2)',
@@ -1104,9 +1155,8 @@ export function InventoryPage() {
           </span>
         ),
       },
-    ],
-    [canEditH1, canEditH2, isEngineer, openStockModal],
-  );
+    ];
+  }, [canEditH1, canEditH2, isEngineer, openStockModal, selectedWarehouse]);
 
   return (
     <div className="space-y-4">
@@ -1223,12 +1273,13 @@ export function InventoryPage() {
               setPage(1);
             }}
             options={[
-              { value: '', label: 'Xưởng: Tất cả' },
+              { value: '', label: 'Xưởng: Tất cả (6)' },
               { value: 'BS', label: 'BS — Body Shop' },
               { value: 'PS', label: 'PS — Paint Shop' },
               { value: 'ASS', label: 'ASS — Assembly' },
               { value: 'QC', label: 'QC — Quality Control' },
               { value: 'ME', label: 'ME — Maintenance' },
+              { value: 'ES', label: 'ES — Xưởng ES / Cơ điện' },
             ]}
           />
         </div>
@@ -1272,6 +1323,7 @@ export function InventoryPage() {
         columns={columns}
         loading={loading}
         density={tableDensity}
+        h2First={selectedWarehouse === 'H2'}
         page={page}
         pageSize={pageSize}
         total={total}

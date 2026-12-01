@@ -848,4 +848,48 @@ CREATE TABLE IF NOT EXISTS staff_daily_tasks (
 CREATE INDEX IF NOT EXISTS idx_sdt_user_date ON staff_daily_tasks (assigned_user_id, work_date DESC);
 CREATE INDEX IF NOT EXISTS idx_sdt_date_status ON staff_daily_tasks (work_date DESC, status);
 
+-- -----------------------------------------------------------------------------
+-- 7. Bổ sung thông số riêng từng nhà máy H1/H2 (Mục 8), Xưởng ES, và Hàng đợi Bổ sung Min/Max (Mục 10)
+-- -----------------------------------------------------------------------------
+ALTER TABLE material_plant_profiles ADD COLUMN IF NOT EXISTS ten_vat_tu_rieng TEXT NULL;
+ALTER TABLE material_plant_profiles ADD COLUMN IF NOT EXISTS dac_diem_ky_thuat_rieng TEXT NULL;
+
+INSERT INTO workshops (workshop_code, workshop_name, sort_order, is_active)
+VALUES ('ES', 'Xưởng ES / Cơ điện', 6, TRUE)
+ON CONFLICT (workshop_code) DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS pending_minmax_materials (
+    minmax_id            BIGSERIAL PRIMARY KEY,
+    batch_id             BIGINT NULL REFERENCES import_batches(batch_id) ON DELETE SET NULL,
+    source_row_number    INTEGER NULL,
+    plant_code           VARCHAR(10) NOT NULL DEFAULT 'H1' CHECK (plant_code IN ('H1', 'H2', 'BOTH')),
+    ma_vat_tu            VARCHAR(64) NOT NULL,
+    ten_vat_tu           TEXT NOT NULL,
+    dac_diem_ky_thuat    TEXT NULL,
+    don_vi               VARCHAR(32) NOT NULL DEFAULT 'Chiếc',
+    nha_san_xuat         TEXT NULL,
+    ton_kho_h1           NUMERIC(18,4) NOT NULL DEFAULT 0,
+    ton_kho_h2           NUMERIC(18,4) NOT NULL DEFAULT 0,
+    existing_min_qty     NUMERIC(18,4) NULL,
+    existing_max_qty     NUMERIC(18,4) NULL,
+    xuong_su_dung        VARCHAR(120) NULL,
+    raw_payload          JSONB NOT NULL DEFAULT '{}'::jsonb,
+    status               VARCHAR(24) NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'RESOLVED', 'CANCELLED')),
+    resolved_min_qty     NUMERIC(18,4) NULL,
+    resolved_max_qty     NUMERIC(18,4) NULL,
+    resolved_by_user_id  UUID NULL REFERENCES users(user_id) ON DELETE SET NULL,
+    resolved_by          VARCHAR(100) NULL,
+    note                 TEXT NULL,
+    resolved_at          TIMESTAMPTZ NULL,
+    created_at           TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_pmm_code_plant_pending
+    ON pending_minmax_materials (UPPER(ma_vat_tu), plant_code)
+    WHERE status = 'PENDING';
+CREATE INDEX IF NOT EXISTS idx_pmm_status_plant
+    ON pending_minmax_materials (status, plant_code, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_pmm_code
+    ON pending_minmax_materials (UPPER(ma_vat_tu));
+
 COMMIT;

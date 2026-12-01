@@ -5,6 +5,8 @@ import type {
   AssignPendingCodePayload,
   AuditLogDto,
   AuthMeResponse,
+  BulkResolvePendingMinMaxPayload,
+  BulkResolvePendingMinMaxResponse,
   CreateDuplicateRequest,
   CreateMaterialRequest,
   CreateOrderPayload,
@@ -27,6 +29,8 @@ import type {
   PagedResponse,
   PendingCodeListResponse,
   PendingCodeMaterialDto,
+  PendingMinMaxListResponse,
+  PendingMinMaxMaterialDto,
   PlantScope,
   PurchaseOrderPreviewResponse,
   PurchaseOrderPurpose,
@@ -34,6 +38,7 @@ import type {
   ResolveDuplicateBulkPayload,
   ResolveDuplicateBulkResponse,
   ResolveDuplicateGroupPayload,
+  ResolvePendingMinMaxPayload,
   ScanBelowMinPayload,
   ScanBelowMinResponse,
   SparePartOverviewDto,
@@ -578,6 +583,59 @@ export const wmsApi = {
   cancelPendingCode(pendingId: number, note?: string): Promise<PendingCodeMaterialDto> {
     return apiRequest<PendingCodeMaterialDto>(
       `/api/v1/pending-codes/${encodeURIComponent(String(pendingId))}/cancel`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ note: note ?? null }),
+      },
+    );
+  },
+
+  /* === PENDING MIN/MAX QUEUE (BỔ SUNG MIN/MAX) === */
+  async getPendingMinMax(
+    params?: {
+      status?: string;
+      warehouse?: WarehouseFilter;
+      q?: string;
+      page?: number;
+      page_size?: number;
+    },
+    signal?: AbortSignal,
+  ): Promise<PendingMinMaxListResponse> {
+    const qs = buildQuery({
+      status: params?.status,
+      warehouse: params?.warehouse && params.warehouse !== 'ALL' ? params.warehouse : undefined,
+      q: params?.q,
+      page: params?.page ?? 1,
+      page_size: params?.page_size ?? 50,
+    });
+    return apiRequestWithSignal<PendingMinMaxListResponse>(`/api/v1/pending-minmax${qs}`, signal);
+  },
+
+  resolvePendingMinMax(
+    minmaxId: number,
+    payload: ResolvePendingMinMaxPayload,
+  ): Promise<PendingMinMaxMaterialDto> {
+    return apiRequest<PendingMinMaxMaterialDto>(
+      `/api/v1/pending-minmax/${encodeURIComponent(String(minmaxId))}/resolve`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    );
+  },
+
+  bulkResolvePendingMinMax(
+    payload: BulkResolvePendingMinMaxPayload,
+  ): Promise<BulkResolvePendingMinMaxResponse> {
+    return apiRequest<BulkResolvePendingMinMaxResponse>('/api/v1/pending-minmax/resolve-bulk', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  cancelPendingMinMax(minmaxId: number, note?: string): Promise<PendingMinMaxMaterialDto> {
+    return apiRequest<PendingMinMaxMaterialDto>(
+      `/api/v1/pending-minmax/${encodeURIComponent(String(minmaxId))}/cancel`,
       {
         method: 'PATCH',
         body: JSON.stringify({ note: note ?? null }),

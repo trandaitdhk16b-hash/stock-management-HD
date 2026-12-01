@@ -8,6 +8,7 @@ import {
   CopyCheck,
   Database,
   ExternalLink,
+  Gauge,
   GitMerge,
   History,
   Layers,
@@ -31,6 +32,7 @@ import {
   validateMaterialDraft,
   type MaterialFormDraft,
 } from '../components/approvals/MaterialOverrideFields';
+import { MissingMinMaxTab } from '../components/approvals/MissingMinMaxTab';
 import { Badge, type BadgeVariant } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { CodeCell } from '../components/ui/CodeCell';
@@ -49,7 +51,7 @@ import type {
 } from '../types/wms';
 import { formatDateTime, formatQty } from '../utils/format';
 
-type ApprovalSubTab = 'duplicates' | 'pending-codes' | 'audit';
+type ApprovalSubTab = 'duplicates' | 'pending-codes' | 'missing-minmax' | 'audit';
 type ResolutionAction = ResolveDuplicateGroupPayload['resolution_action'];
 
 interface ParsedPayload {
@@ -276,6 +278,7 @@ function buildAssignDraft(row: PendingCodeMaterialDto): MaterialFormDraft {
 
 function normalizeTabParam(raw: string | null): ApprovalSubTab {
   if (raw === 'pending-codes' || raw === 'pending_codes') return 'pending-codes';
+  if (raw === 'missing-minmax' || raw === 'missing_minmax' || raw === 'minmax') return 'missing-minmax';
   if (raw === 'audit') return 'audit';
   return 'duplicates';
 }
@@ -377,8 +380,18 @@ export function ApprovalsPage() {
     isManagerOrAdmin,
     selectedWarehouse,
     globalRefreshNonce,
+    dashboardSummary,
     refreshDashboardSummary,
   } = useAuth();
+  const [missingMinMaxCount, setMissingMinMaxCount] = useState(
+    dashboardSummary?.pending_minmax_count ?? 0,
+  );
+
+  useEffect(() => {
+    if (typeof dashboardSummary?.pending_minmax_count === 'number') {
+      setMissingMinMaxCount(dashboardSummary.pending_minmax_count);
+    }
+  }, [dashboardSummary?.pending_minmax_count]);
   const { pushToast } = useToast();
 
   const canAssignPending =
@@ -506,6 +519,10 @@ export function ApprovalsPage() {
           setPendingCodes(res.items ?? []);
           setPendingTotal(res.total ?? res.items?.length ?? 0);
           setPendingActiveCount(res.pending_count ?? 0);
+        } else if (tab === 'missing-minmax') {
+          // Handled inside MissingMinMaxTab
+          setLoading(false);
+          return;
         } else {
           const res = await wmsApi.getAuditLogs({
             action: actionFilter.trim() || undefined,
@@ -1021,11 +1038,24 @@ export function ApprovalsPage() {
           </Button>
           <Button
             size="sm"
+            variant={tab === 'missing-minmax' ? 'primary' : 'secondary'}
+            onClick={() => switchTab('missing-minmax')}
+            icon={<Gauge className="h-3.5 w-3.5" />}
+          >
+            3. Bổ sung Min / Max
+            {missingMinMaxCount > 0 && (
+              <span className="ml-1 rounded bg-[#090F1C]/60 px-1.5 py-0.5 font-mono text-[10px] text-[#60A5FA]">
+                {missingMinMaxCount.toLocaleString('en-US')}
+              </span>
+            )}
+          </Button>
+          <Button
+            size="sm"
             variant={tab === 'audit' ? 'primary' : 'secondary'}
             onClick={() => switchTab('audit')}
             icon={<History className="h-3.5 w-3.5" />}
           >
-            3. Nhật ký thao tác
+            4. Nhật ký thao tác
           </Button>
         </div>
 
@@ -1045,7 +1075,8 @@ export function ApprovalsPage() {
         </Button>
       </div>
 
-      {/* Filter Bar */}
+      {/* Filter Bar (hidden on Tab 3 which has its own dedicated bar) */}
+      {tab !== 'missing-minmax' && (
       <div className="grid min-w-0 gap-3 rounded-xl border border-[#1E2D4A] bg-[#111B2E] p-3.5 md:grid-cols-12">
         <div className="min-w-0 md:col-span-5">
           <form
@@ -1143,6 +1174,17 @@ export function ApprovalsPage() {
           </div>
         )}
       </div>
+      )}
+
+      {/* ===================================================================== */}
+      {/* SUB-TAB 3: MISSING MIN/MAX MATERIALS (Mục 10)                         */}
+      {/* ===================================================================== */}
+      {tab === 'missing-minmax' && (
+        <MissingMinMaxTab
+          reloadNonce={reloadNonce}
+          onPendingCountChange={setMissingMinMaxCount}
+        />
+      )}
 
       {/* ===================================================================== */}
       {/* SUB-TAB 1: DUPLICATE MATERIAL QUEUE & SYNC                            */}

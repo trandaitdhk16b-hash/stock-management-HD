@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   CopyCheck,
   Factory,
+  Gauge,
   RefreshCw,
   ShoppingCart,
   Tag,
@@ -26,6 +27,7 @@ export function SyncStatusBar() {
   const belowMin = dashboardSummary?.below_min_count ?? 0;
   const pendingDuplicates = dashboardSummary?.pending_duplicates_count ?? 0;
   const pendingCodes = dashboardSummary?.pending_codes_count ?? 0;
+  const pendingMinMax = dashboardSummary?.pending_minmax_count ?? 0;
   const openOrders = dashboardSummary?.open_orders_count ?? 0;
 
   return (
@@ -77,6 +79,18 @@ export function SyncStatusBar() {
             <Badge variant={pendingCodes > 0 ? 'warning' : 'neutral'}>
               <Tag className="h-3 w-3" />
               <span>Chờ gắn mã: {pendingCodes.toLocaleString('en-US')}</span>
+            </Badge>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigate('/approvals?tab=missing-minmax')}
+            className="inline-flex items-center transition-opacity hover:opacity-85"
+            title="Mở hàng đợi vật tư bỏ trống định mức Min/Max cần bổ sung"
+          >
+            <Badge variant={pendingMinMax > 0 ? 'info' : 'neutral'}>
+              <Gauge className="h-3 w-3" />
+              <span>Thiếu Min/Max: {pendingMinMax.toLocaleString('en-US')}</span>
             </Badge>
           </button>
 

@@ -328,6 +328,7 @@ public sealed class ImportPipelineRepository(IDbConnectionFactory dbFactory)
 
         await using var conn = await dbFactory.OpenConnectionAsync(ct);
         await using var tx = await conn.BeginTransactionAsync(ct);
+        await PendingMinMaxRepository.EnsureSchemaOnConnectionAsync(conn, tx, ct);
 
         if (resetBeforeImport)
         {
@@ -445,12 +446,46 @@ public sealed class ImportPipelineRepository(IDbConnectionFactory dbFactory)
             }
         }
 
-        var upsertList = upsertMap.Values.ToList();
         string? targetSparePlant = SmartExcelHeaderTracker.DetectSpareTargetPlant(
             normalizedSourceType,
             fileName,
             sheetName,
             detectedColumns.Select(c => c.FieldKey));
+
+        List<ParsedExcelRow> upsertList = upsertMap.Values.ToList();
+
+        // Mục 10: Đối với file Spare có cột Min/Max, các vật tư kho quên KHÔNG điền Min hoặc Max (ô trống, KHÔNG phải số 0)
+        // sẽ đẩy sang hàng đợi Bổ sung Min/Max; xử lý xong mới đẩy lưu vào bộ nhớ dữ liệu.
+        bool fileHasMinMaxColumns = detectedColumns.Any(c =>
+            string.Equals(c.FieldKey, "min_qty", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(c.FieldKey, "max_qty", StringComparison.OrdinalIgnoreCase));
+
+        var missingMinMaxRows = new List<ParsedExcelRow>();
+        if (targetSparePlant is "H1" or "H2" && fileHasMinMaxColumns)
+        {
+            var readyToUpsert = new List<ParsedExcelRow>(upsertList.Count);
+            foreach (ParsedExcelRow row in upsertList)
+            {
+                bool hasExplicitMin = row.MinQty.HasValue; // 0m vẫn là đã điền!
+                bool hasExplicitMax = row.MaxQty.HasValue; // 0m vẫn là đã điền!
+                if (!hasExplicitMin || !hasExplicitMax)
+                {
+                    missingMinMaxRows.Add(row);
+                    // Nếu mã đã có sẵn trong DB (vd: từ Thẻ kho tổng hoặc kho kia), vẫn giữ nó trong DB nhưng không ghi đè Min/Max;
+                    // nếu là mã hoàn toàn mới thì giữ ở hàng đợi chờ điền Min/Max xong mới đẩy vào bộ nhớ!
+                    if (existingMaterials.ContainsKey(row.NormalizedMaVatTu!))
+                    {
+                        readyToUpsert.Add(row);
+                    }
+                }
+                else
+                {
+                    readyToUpsert.Add(row);
+                }
+            }
+            upsertList = readyToUpsert;
+        }
+
         if (upsertList.Count > 0)
         {
             bool preserveExistingMasterMetadata = normalizedSourceType is ImportSourceTypes.THE_KHO_TONG
@@ -459,6 +494,14 @@ public sealed class ImportPipelineRepository(IDbConnectionFactory dbFactory)
             await BulkUpsertMaterialsAndStockAsync(
                 conn, tx, upsertList, validWorkshops, targetSparePlant,
                 preserveExistingMasterMetadata, actorUserId, actorUsername, ct);
+        }
+
+        if (missingMinMaxRows.Count > 0 && targetSparePlant is "H1" or "H2")
+        {
+            await PendingMinMaxRepository.UpsertMissingMinMaxRowsOnTxAsync(
+                conn, tx, batchId, targetSparePlant, missingMinMaxRows, ct);
+            allWarnings.Add(
+                $"Đã chuyển {missingMinMaxRows.Count} vật tư chưa điền Min/Max (ô trống) sang mục 'Bổ sung Min/Max' để kho hoàn thiện trước khi lưu.");
         }
 
         // 5. Bulk insert DuplicateRows -> duplicate_material_queue
@@ -709,7 +752,12 @@ public sealed class ImportPipelineRepository(IDbConnectionFactory dbFactory)
                   ON CONFLICT (ma_vat_tu) DO UPDATE SET
                       stt = COALESCE(EXCLUDED.stt, materials.stt),
                       ten_vat_tu = COALESCE(NULLIF(EXCLUDED.ten_vat_tu, ''), materials.ten_vat_tu),
-                      dac_diem_ky_thuat = COALESCE(NULLIF(EXCLUDED.dac_diem_ky_thuat, ''), materials.dac_diem_ky_thuat),
+                      dac_diem_ky_thuat = CASE
+                          WHEN NULLIF(EXCLUDED.dac_diem_ky_thuat, '') IS NULL THEN materials.dac_diem_ky_thuat
+                          WHEN NULLIF(materials.dac_diem_ky_thuat, '') IS NULL THEN EXCLUDED.dac_diem_ky_thuat
+                          WHEN LENGTH(EXCLUDED.dac_diem_ky_thuat) >= LENGTH(materials.dac_diem_ky_thuat) THEN EXCLUDED.dac_diem_ky_thuat
+                          ELSE materials.dac_diem_ky_thuat
+                      END,
                       nha_san_xuat = COALESCE(NULLIF(EXCLUDED.nha_san_xuat, ''), materials.nha_san_xuat),
                       don_vi = COALESCE(NULLIF(EXCLUDED.don_vi, ''), materials.don_vi),
                       tong_thiet_bi_su_dung = COALESCE(NULLIF(EXCLUDED.tong_thiet_bi_su_dung, ''), materials.tong_thiet_bi_su_dung),
@@ -935,6 +983,7 @@ public sealed class ImportPipelineRepository(IDbConnectionFactory dbFactory)
                         ma_vat_tu, plant_code, min_qty, max_qty, sl_thuc_te_chuyen,
                         su_dung_2025, su_dung_2026, muc_do_uu_tien, xuong_su_dung,
                         bo_phan_yeu_cau, nguoi_yeu_cau, muc_dich_su_dung, ghi_chu,
+                        ten_vat_tu_rieng, dac_diem_ky_thuat_rieng,
                         updated_by_user_id, updated_by, updated_at
                     )
                     SELECT
@@ -951,29 +1000,33 @@ public sealed class ImportPipelineRepository(IDbConnectionFactory dbFactory)
                         t.nguoi_yc,
                         t.muc_dich,
                         t.ghi_chu,
+                        t.ten_rieng,
+                        t.spec_rieng,
                         @updated_by_user_id,
                         @updated_by,
                         NOW()
-                    FROM UNNEST(@ma, @min_q, @max_q, @act_q, @use25, @use26, @prio, @xuong, @bp_yc, @nguoi_yc, @muc_dich, @ghi_chu)
-                         AS t(ma, min_q, max_q, act_q, use25, use26, prio, xuong, bp_yc, nguoi_yc, muc_dich, ghi_chu)
+                    FROM UNNEST(@ma, @min_q, @max_q, @act_q, @use25, @use26, @prio, @xuong, @bp_yc, @nguoi_yc, @muc_dich, @ghi_chu, @ten_rieng, @spec_rieng)
+                         AS t(ma, min_q, max_q, act_q, use25, use26, prio, xuong, bp_yc, nguoi_yc, muc_dich, ghi_chu, ten_rieng, spec_rieng)
                     ON CONFLICT (ma_vat_tu, plant_code) DO UPDATE SET
-                        min_qty            = CASE WHEN EXCLUDED.min_qty > 0 THEN EXCLUDED.min_qty ELSE material_plant_profiles.min_qty END,
-                        max_qty            = GREATEST(
-                                                 CASE WHEN EXCLUDED.min_qty > 0 THEN EXCLUDED.min_qty ELSE material_plant_profiles.min_qty END,
-                                                 CASE WHEN EXCLUDED.max_qty > 0 THEN EXCLUDED.max_qty ELSE material_plant_profiles.max_qty END
-                                             ),
-                        sl_thuc_te_chuyen  = CASE WHEN EXCLUDED.sl_thuc_te_chuyen > 0 THEN EXCLUDED.sl_thuc_te_chuyen ELSE material_plant_profiles.sl_thuc_te_chuyen END,
-                        su_dung_2025       = CASE WHEN EXCLUDED.su_dung_2025 > 0 THEN EXCLUDED.su_dung_2025 ELSE material_plant_profiles.su_dung_2025 END,
-                        su_dung_2026       = CASE WHEN EXCLUDED.su_dung_2026 > 0 THEN EXCLUDED.su_dung_2026 ELSE material_plant_profiles.su_dung_2026 END,
-                        muc_do_uu_tien     = EXCLUDED.muc_do_uu_tien,
-                        xuong_su_dung      = COALESCE(NULLIF(EXCLUDED.xuong_su_dung, ''), material_plant_profiles.xuong_su_dung),
-                        bo_phan_yeu_cau    = COALESCE(NULLIF(EXCLUDED.bo_phan_yeu_cau, ''), material_plant_profiles.bo_phan_yeu_cau),
-                        nguoi_yeu_cau      = COALESCE(NULLIF(EXCLUDED.nguoi_yeu_cau, ''), material_plant_profiles.nguoi_yeu_cau),
-                        muc_dich_su_dung   = COALESCE(NULLIF(EXCLUDED.muc_dich_su_dung, ''), material_plant_profiles.muc_dich_su_dung),
-                        ghi_chu            = COALESCE(NULLIF(EXCLUDED.ghi_chu, ''), material_plant_profiles.ghi_chu),
-                        updated_by_user_id = @updated_by_user_id,
-                        updated_by         = @updated_by,
-                        updated_at         = NOW();
+                        min_qty                 = CASE WHEN EXCLUDED.min_qty > 0 THEN EXCLUDED.min_qty ELSE material_plant_profiles.min_qty END,
+                        max_qty                 = GREATEST(
+                                                      CASE WHEN EXCLUDED.min_qty > 0 THEN EXCLUDED.min_qty ELSE material_plant_profiles.min_qty END,
+                                                      CASE WHEN EXCLUDED.max_qty > 0 THEN EXCLUDED.max_qty ELSE material_plant_profiles.max_qty END
+                                                  ),
+                        sl_thuc_te_chuyen       = CASE WHEN EXCLUDED.sl_thuc_te_chuyen > 0 THEN EXCLUDED.sl_thuc_te_chuyen ELSE material_plant_profiles.sl_thuc_te_chuyen END,
+                        su_dung_2025            = CASE WHEN EXCLUDED.su_dung_2025 > 0 THEN EXCLUDED.su_dung_2025 ELSE material_plant_profiles.su_dung_2025 END,
+                        su_dung_2026            = CASE WHEN EXCLUDED.su_dung_2026 > 0 THEN EXCLUDED.su_dung_2026 ELSE material_plant_profiles.su_dung_2026 END,
+                        muc_do_uu_tien          = EXCLUDED.muc_do_uu_tien,
+                        xuong_su_dung           = COALESCE(NULLIF(EXCLUDED.xuong_su_dung, ''), material_plant_profiles.xuong_su_dung),
+                        bo_phan_yeu_cau         = COALESCE(NULLIF(EXCLUDED.bo_phan_yeu_cau, ''), material_plant_profiles.bo_phan_yeu_cau),
+                        nguoi_yeu_cau           = COALESCE(NULLIF(EXCLUDED.nguoi_yeu_cau, ''), material_plant_profiles.nguoi_yeu_cau),
+                        muc_dich_su_dung        = COALESCE(NULLIF(EXCLUDED.muc_dich_su_dung, ''), material_plant_profiles.muc_dich_su_dung),
+                        ghi_chu                 = COALESCE(NULLIF(EXCLUDED.ghi_chu, ''), material_plant_profiles.ghi_chu),
+                        ten_vat_tu_rieng        = COALESCE(NULLIF(EXCLUDED.ten_vat_tu_rieng, ''), material_plant_profiles.ten_vat_tu_rieng),
+                        dac_diem_ky_thuat_rieng = COALESCE(NULLIF(EXCLUDED.dac_diem_ky_thuat_rieng, ''), material_plant_profiles.dac_diem_ky_thuat_rieng),
+                        updated_by_user_id      = @updated_by_user_id,
+                        updated_by              = @updated_by,
+                        updated_at              = NOW();
                     """;
 
                 await using var cmd = new NpgsqlCommand(upsertProfileSql, conn, tx);
@@ -990,6 +1043,8 @@ public sealed class ImportPipelineRepository(IDbConnectionFactory dbFactory)
                 cmd.Parameters.Add("nguoi_yc", NpgsqlDbType.Array | NpgsqlDbType.Varchar).Value = pNguoiYcArr;
                 cmd.Parameters.Add("muc_dich", NpgsqlDbType.Array | NpgsqlDbType.Text).Value = pMucDichArr;
                 cmd.Parameters.Add("ghi_chu", NpgsqlDbType.Array | NpgsqlDbType.Text).Value = pGhiChuArr;
+                cmd.Parameters.Add("ten_rieng", NpgsqlDbType.Array | NpgsqlDbType.Text).Value = tenArr;
+                cmd.Parameters.Add("spec_rieng", NpgsqlDbType.Array | NpgsqlDbType.Text).Value = ddktArr;
                 cmd.Parameters.AddWithValue("updated_by_user_id", actorUserId);
                 cmd.Parameters.AddWithValue("updated_by", updatedBy);
                 await cmd.ExecuteNonQueryAsync(ct);

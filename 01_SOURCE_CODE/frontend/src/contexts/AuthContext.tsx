@@ -63,6 +63,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setDashboardSummary({
         ...res,
         pending_codes_count: res.pending_codes_count ?? 0,
+        pending_minmax_count: res.pending_minmax_count ?? 0,
       });
       setSummaryError(null);
       setLastRefreshedAt(new Date());

@@ -74,6 +74,7 @@ const DEFAULT_WORKSHOPS = [
   { code: 'ASS', name: 'Assembly' },
   { code: 'QC', name: 'Quality Control' },
   { code: 'ME', name: 'Maintenance / ME' },
+  { code: 'ES', name: 'Xưởng ES / Cơ điện' },
 ];
 
 const formatWorkshopCodeLabel = (code: string) => code;
@@ -90,7 +91,7 @@ const MODE_META: Record<CatalogPageMode, { title: string; subtitle: string }> = 
   catalog: {
     title: 'Danh mục vật tư & Phân bổ xưởng',
     subtitle:
-      'Quản lý thông tin vật tư, phân bổ 5 xưởng (BS, PS, ASS, QC, ME), định mức Min/Max và tồn kho H1 & H2.',
+      'Quản lý thông tin vật tư, phân bổ 6 xưởng (BS, PS, ASS, QC, ME, ES), định mức Min/Max và tồn kho H1 & H2.',
   },
   search: {
     title: 'Tra cứu vật tư tổng hợp',
@@ -100,7 +101,7 @@ const MODE_META: Record<CatalogPageMode, { title: string; subtitle: string }> = 
   locations: {
     title: 'Phân bổ xưởng & Vị trí sử dụng vật tư',
     subtitle:
-      'Theo dõi danh sách xưởng (BS, PS, ASS, QC, ME), thiết bị sử dụng và tổng SL thực tế trên từng vật tư.',
+      'Theo dõi danh sách 6 xưởng (BS, PS, ASS, QC, ME, ES), thiết bị sử dụng và tổng SL thực tế trên từng vật tư.',
   },
 };
 
@@ -122,16 +123,22 @@ function isAbortError(err: unknown): boolean {
 interface CatalogDesktopRowProps {
   row: Row<SparePartOverviewDto>;
   cellPad: string;
+  virtualIndex: number;
+  measureElement: (node: HTMLTableRowElement | null) => void;
   onRowClick: (item: SparePartOverviewDto) => void;
 }
 
 const CatalogDesktopRow = memo(function CatalogDesktopRow({
   row,
   cellPad,
+  virtualIndex,
+  measureElement,
   onRowClick,
 }: CatalogDesktopRowProps) {
   return (
     <tr
+      data-index={virtualIndex}
+      ref={measureElement}
       onClick={() => onRowClick(row.original)}
       className="cursor-pointer transition-colors hover:bg-[#16223A]"
     >
@@ -145,7 +152,7 @@ const CatalogDesktopRow = memo(function CatalogDesktopRow({
         return (
           <td
             key={cell.id}
-            className={`border-r border-[#1E2D4A]/40 align-middle text-[#F1F5F9] ${cellPad} ${stickyCellClass}`}
+            className={`border-r border-[#1E2D4A]/40 align-top text-[#F1F5F9] ${cellPad} ${stickyCellClass}`}
           >
             {flexRender(cell.column.columnDef.cell, cell.getContext())}
           </td>
@@ -157,13 +164,27 @@ const CatalogDesktopRow = memo(function CatalogDesktopRow({
 
 interface CatalogMobileCardProps {
   item: SparePartOverviewDto;
+  h2First: boolean;
   onRowClick: (item: SparePartOverviewDto) => void;
 }
 
 const CatalogMobileCard = memo(function CatalogMobileCard({
   item,
+  h2First,
   onRowClick,
 }: CatalogMobileCardProps) {
+  const h1StockBox = (
+    <div key="h1">
+      <span className="text-[#64748B]">H1</span>
+      <p className="wms-tabular font-semibold text-[#3B82F6]">{formatQty(item.ton_kho_h1)}</p>
+    </div>
+  );
+  const h2StockBox = (
+    <div key="h2">
+      <span className="text-[#64748B]">H2</span>
+      <p className="wms-tabular font-semibold text-[#14B8A6]">{formatQty(item.ton_kho_h2)}</p>
+    </div>
+  );
   return (
     <div
       onClick={() => onRowClick(item)}
@@ -177,9 +198,11 @@ const CatalogMobileCard = memo(function CatalogMobileCard({
           <Badge variant="success">Đủ tồn</Badge>
         )}
       </div>
-      <p className="text-xs font-semibold text-[#F1F5F9]">{item.ten_vat_tu}</p>
+      <p className="whitespace-pre-wrap break-words text-xs font-semibold text-[#F1F5F9]">
+        {item.ten_vat_tu}
+      </p>
       {item.dac_diem_ky_thuat && (
-        <p className="truncate text-[11px] text-[#CBD5E1]" title={item.dac_diem_ky_thuat}>
+        <p className="whitespace-pre-wrap break-words text-[11px] leading-snug text-[#CBD5E1]">
           <span className="text-[#64748B]">TSKT:</span> {item.dac_diem_ky_thuat}
         </p>
       )}
@@ -187,14 +210,17 @@ const CatalogMobileCard = memo(function CatalogMobileCard({
         ĐVT: {item.don_vi} • Xưởng ({item.so_xuong_su_dung}): {item.danh_sach_xuong || '—'}
       </p>
       <div className="grid grid-cols-4 gap-1.5 rounded-lg bg-[#090F1C] p-2 text-[11px]">
-        <div>
-          <span className="text-[#64748B]">H1</span>
-          <p className="wms-tabular font-semibold text-[#3B82F6]">{formatQty(item.ton_kho_h1)}</p>
-        </div>
-        <div>
-          <span className="text-[#64748B]">H2</span>
-          <p className="wms-tabular font-semibold text-[#14B8A6]">{formatQty(item.ton_kho_h2)}</p>
-        </div>
+        {h2First ? (
+          <>
+            {h2StockBox}
+            {h1StockBox}
+          </>
+        ) : (
+          <>
+            {h1StockBox}
+            {h2StockBox}
+          </>
+        )}
         <div>
           <span className="text-[#64748B]">Min/Max</span>
           <p className="wms-tabular text-[#F59E0B]">
@@ -217,6 +243,7 @@ interface CatalogTableSectionProps {
   columns: ColumnDef<SparePartOverviewDto, unknown>[];
   loading: boolean;
   density: TableDensity;
+  h2First: boolean;
   page: number;
   pageSize: number;
   total: number;
@@ -231,6 +258,7 @@ const CatalogTableSection = memo(function CatalogTableSection({
   columns,
   loading,
   density,
+  h2First,
   page,
   pageSize,
   total,
@@ -253,14 +281,14 @@ const CatalogTableSection = memo(function CatalogTableSection({
   });
 
   const { rows } = table.getRowModel();
-  const rowHeight = density === 'compact' ? 46 : 56;
+  const rowHeight = density === 'compact' ? 62 : 76;
   const cellPad = density === 'compact' ? 'px-3 py-2' : 'px-3.5 py-3';
 
   const rowVirtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => tableContainerRef.current,
     estimateSize: () => rowHeight,
-    overscan: 12,
+    overscan: 10,
   });
 
   const virtualRows = rowVirtualizer.getVirtualItems();
@@ -341,6 +369,8 @@ const CatalogTableSection = memo(function CatalogTableSection({
                       key={row.id}
                       row={row}
                       cellPad={cellPad}
+                      virtualIndex={virtualRow.index}
+                      measureElement={rowVirtualizer.measureElement}
                       onRowClick={onRowClick}
                     />
                   );
@@ -369,7 +399,12 @@ const CatalogTableSection = memo(function CatalogTableSection({
           </div>
         ) : (
           data.map((item) => (
-            <CatalogMobileCard key={item.ma_vat_tu} item={item} onRowClick={onRowClick} />
+            <CatalogMobileCard
+              key={item.ma_vat_tu}
+              item={item}
+              h2First={h2First}
+              onRowClick={onRowClick}
+            />
           ))
         )}
       </div>
@@ -679,6 +714,7 @@ export function MaterialsCatalogPage({ mode }: MaterialsCatalogPageProps) {
             { workshop_code: 'ASS', thiet_bi_su_dung_qty: row.thiet_bi_ass, sl_thuc_te_qty: row.thuc_te_ass },
             { workshop_code: 'QC', thiet_bi_su_dung_qty: row.thiet_bi_qc, sl_thuc_te_qty: row.thuc_te_qc },
             { workshop_code: 'ME', thiet_bi_su_dung_qty: row.thiet_bi_me, sl_thuc_te_qty: row.thuc_te_me },
+            { workshop_code: 'ES', thiet_bi_su_dung_qty: row.thiet_bi_es ?? 0, sl_thuc_te_qty: row.thuc_te_es ?? 0 },
           ],
         };
         setDetail(fallback);
@@ -862,8 +898,31 @@ export function MaterialsCatalogPage({ mode }: MaterialsCatalogPageProps) {
     }
   };
 
-  const columns = useMemo<ColumnDef<SparePartOverviewDto, unknown>[]>(
-    () => [
+  const columns = useMemo<ColumnDef<SparePartOverviewDto, unknown>[]>(() => {
+    const h1StockCol: ColumnDef<SparePartOverviewDto, unknown> = {
+      accessorKey: 'ton_kho_h1',
+      header: 'Tồn H1',
+      size: 90,
+      cell: ({ row }) => (
+        <span className="wms-tabular font-semibold text-[#3B82F6]">
+          {formatQty(row.original.ton_kho_h1)}
+        </span>
+      ),
+    };
+    const h2StockCol: ColumnDef<SparePartOverviewDto, unknown> = {
+      accessorKey: 'ton_kho_h2',
+      header: 'Tồn H2',
+      size: 90,
+      cell: ({ row }) => (
+        <span className="wms-tabular font-semibold text-[#14B8A6]">
+          {formatQty(row.original.ton_kho_h2)}
+        </span>
+      ),
+    };
+    const stockOrderCols =
+      selectedWarehouse === 'H2' ? [h2StockCol, h1StockCol] : [h1StockCol, h2StockCol];
+
+    return [
       {
         accessorKey: 'ma_vat_tu',
         header: 'Mã vật tư',
@@ -880,13 +939,13 @@ export function MaterialsCatalogPage({ mode }: MaterialsCatalogPageProps) {
       {
         accessorKey: 'ten_vat_tu',
         header: 'Tên vật tư',
-        size: 220,
+        size: 240,
         cell: ({ row }) => (
-          <div className="max-w-[210px]">
-            <p className="truncate font-medium text-[#F1F5F9]" title={row.original.ten_vat_tu}>
+          <div className="min-w-[200px] max-w-[280px]">
+            <p className="whitespace-pre-wrap break-words font-medium leading-snug text-[#F1F5F9]">
               {row.original.ten_vat_tu}
             </p>
-            <p className="truncate text-[11px] text-[#94A3B8]">
+            <p className="mt-0.5 text-[11px] text-[#94A3B8]">
               ĐVT: {row.original.don_vi}
               {row.original.nha_san_xuat ? ` • ${row.original.nha_san_xuat}` : ''}
             </p>
@@ -896,14 +955,11 @@ export function MaterialsCatalogPage({ mode }: MaterialsCatalogPageProps) {
       {
         accessorKey: 'dac_diem_ky_thuat',
         header: 'Thông số kỹ thuật',
-        size: 190,
+        size: 290,
         cell: ({ row }) => (
-          <span
-            className="block max-w-[180px] truncate text-[#94A3B8]"
-            title={row.original.dac_diem_ky_thuat ?? ''}
-          >
-            {row.original.dac_diem_ky_thuat || '—'}
-          </span>
+          <div className="min-w-[240px] max-w-[380px] whitespace-pre-wrap break-words leading-snug text-[#CBD5E1]">
+            {row.original.dac_diem_ky_thuat || <span className="text-[#475569]">—</span>}
+          </div>
         ),
       },
       {
@@ -911,7 +967,9 @@ export function MaterialsCatalogPage({ mode }: MaterialsCatalogPageProps) {
         header: 'Nhà SX',
         size: 120,
         cell: ({ row }) => (
-          <span className="text-[#94A3B8]">{row.original.nha_san_xuat || '—'}</span>
+          <span className="whitespace-pre-wrap break-words text-[#94A3B8]">
+            {row.original.nha_san_xuat || '—'}
+          </span>
         ),
       },
       {
@@ -923,14 +981,11 @@ export function MaterialsCatalogPage({ mode }: MaterialsCatalogPageProps) {
       {
         accessorKey: 'tong_thiet_bi_su_dung',
         header: 'Tổng TB sử dụng',
-        size: 165,
+        size: 185,
         cell: ({ row }) => (
-          <span
-            className="block max-w-[155px] truncate text-[#94A3B8]"
-            title={row.original.tong_thiet_bi_su_dung ?? ''}
-          >
+          <div className="min-w-[140px] max-w-[240px] whitespace-pre-wrap break-words leading-snug text-[#94A3B8]">
             {row.original.tong_thiet_bi_su_dung || '—'}
-          </span>
+          </div>
         ),
       },
       {
@@ -974,13 +1029,23 @@ export function MaterialsCatalogPage({ mode }: MaterialsCatalogPageProps) {
         ),
       },
       {
+        accessorKey: 'thiet_bi_es',
+        header: 'TB ES',
+        size: 70,
+        cell: ({ row }) => (
+          <span className="wms-tabular text-[#94A3B8]">
+            {formatQty(row.original.thiet_bi_es ?? 0)}
+          </span>
+        ),
+      },
+      {
         accessorKey: 'so_xuong_su_dung',
         header: 'Xưởng sử dụng',
-        size: 135,
+        size: 145,
         cell: ({ row }) => (
           <div className="flex items-center gap-1.5">
             <Badge variant="info">{row.original.so_xuong_su_dung}</Badge>
-            <span className="truncate font-mono text-[11px] text-[#94A3B8]">
+            <span className="font-mono text-[11px] text-[#94A3B8]">
               {row.original.danh_sach_xuong || '—'}
             </span>
           </div>
@@ -1027,6 +1092,16 @@ export function MaterialsCatalogPage({ mode }: MaterialsCatalogPageProps) {
         ),
       },
       {
+        accessorKey: 'thuc_te_es',
+        header: 'TT ES',
+        size: 70,
+        cell: ({ row }) => (
+          <span className="wms-tabular text-[#14B8A6]">
+            {formatQty(row.original.thuc_te_es ?? 0)}
+          </span>
+        ),
+      },
+      {
         accessorKey: 'tong_sl_thuc_te',
         header: 'Tổng SL thực tế',
         size: 115,
@@ -1052,26 +1127,7 @@ export function MaterialsCatalogPage({ mode }: MaterialsCatalogPageProps) {
           <span className="wms-tabular text-[#94A3B8]">{formatQty(row.original.max_qty)}</span>
         ),
       },
-      {
-        accessorKey: 'ton_kho_h1',
-        header: 'Tồn H1',
-        size: 90,
-        cell: ({ row }) => (
-          <span className="wms-tabular font-semibold text-[#3B82F6]">
-            {formatQty(row.original.ton_kho_h1)}
-          </span>
-        ),
-      },
-      {
-        accessorKey: 'ton_kho_h2',
-        header: 'Tồn H2',
-        size: 90,
-        cell: ({ row }) => (
-          <span className="wms-tabular font-semibold text-[#14B8A6]">
-            {formatQty(row.original.ton_kho_h2)}
-          </span>
-        ),
-      },
+      ...stockOrderCols,
       {
         accessorKey: 'tong_ton_kho',
         header: 'Tổng tồn',
@@ -1135,9 +1191,8 @@ export function MaterialsCatalogPage({ mode }: MaterialsCatalogPageProps) {
           </span>
         ),
       },
-    ],
-    [],
-  );
+    ];
+  }, [selectedWarehouse]);
 
   const meta = MODE_META[mode];
 
@@ -1198,12 +1253,13 @@ export function MaterialsCatalogPage({ mode }: MaterialsCatalogPageProps) {
               setPage(1);
             }}
             options={[
-              { value: '', label: 'Xưởng: Tất cả (5)' },
+              { value: '', label: 'Xưởng: Tất cả (6)' },
               { value: 'BS', label: 'BS — Body Shop' },
               { value: 'PS', label: 'PS — Paint Shop' },
               { value: 'ASS', label: 'ASS — Assembly' },
               { value: 'QC', label: 'QC — Quality Control' },
               { value: 'ME', label: 'ME — Maintenance' },
+              { value: 'ES', label: 'ES — Xưởng ES / Cơ điện' },
             ]}
           />
         </div>
@@ -1247,6 +1303,7 @@ export function MaterialsCatalogPage({ mode }: MaterialsCatalogPageProps) {
         columns={columns}
         loading={loading}
         density={tableDensity}
+        h2First={selectedWarehouse === 'H2'}
         page={page}
         pageSize={pageSize}
         total={total}
@@ -1429,7 +1486,7 @@ export function MaterialsCatalogPage({ mode }: MaterialsCatalogPageProps) {
                 onClick={() => setDetailTab('workshops')}
                 icon={<Factory className="h-3.5 w-3.5" />}
               >
-                2. Phân bổ 5 Xưởng
+                2. Phân bổ 6 Xưởng
               </Button>
               <Button
                 size="sm"
@@ -1512,7 +1569,7 @@ export function MaterialsCatalogPage({ mode }: MaterialsCatalogPageProps) {
             {detailTab === 'workshops' && (
               <form onSubmit={handleSaveWorkshops} className="space-y-3">
                 <div className="rounded-lg border border-[#3B82F6]/35 bg-[#3B82F6]/10 p-2.5 text-[11px] text-[#94A3B8]">
-                  Ràng buộc bắt buộc: <strong className="text-[#F1F5F9]">SL thực tế &lt;= Thiết bị sử dụng</strong> trên từng xưởng (BS, PS, ASS, QC, ME).
+                  Ràng buộc bắt buộc: <strong className="text-[#F1F5F9]">SL thực tế &lt;= Thiết bị sử dụng</strong> trên từng xưởng (BS, PS, ASS, QC, ME, ES).
                 </div>
 
                 <div className="space-y-2.5">
@@ -1584,7 +1641,7 @@ export function MaterialsCatalogPage({ mode }: MaterialsCatalogPageProps) {
                       disabled={hasWorkshopErrors}
                       icon={<Save className="h-3.5 w-3.5" />}
                     >
-                      Lưu phân bổ 5 Xưởng
+                      Lưu phân bổ 6 Xưởng
                     </Button>
                   </div>
                 )}

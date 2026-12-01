@@ -44,6 +44,10 @@ public sealed class SparePartsRepository(IDbConnectionFactory dbFactory)
                """
             : "(SELECT COUNT(*)::int FROM pending_code_materials WHERE status = 'PENDING')";
 
+        string pendMinMaxSql = wh is not null
+            ? $"(SELECT COUNT(*)::int FROM pending_minmax_materials WHERE status = 'PENDING' AND UPPER(plant_code) IN ('{wh}', 'BOTH'))"
+            : "(SELECT COUNT(*)::int FROM pending_minmax_materials WHERE status = 'PENDING')";
+
         string summarySql = $"""
             SELECT
                 (SELECT COUNT(*)::int
@@ -68,7 +72,8 @@ public sealed class SparePartsRepository(IDbConnectionFactory dbFactory)
                 (SELECT COUNT(*)::int FROM orders WHERE order_type = 'ENGINEER_REQUEST' {orderScopeAnd}) AS engineer_orders_count,
                 (SELECT COUNT(*)::int FROM orders WHERE tinh_trang_xu_ly = 'DA_NHAN_HANG' {orderScopeAnd}) AS received_orders_count,
                 {dupCountSql} AS pending_duplicates_count,
-                {pendCountSql} AS pending_codes_count;
+                {pendCountSql} AS pending_codes_count,
+                {pendMinMaxSql} AS pending_minmax_count;
             """;
 
         string workshopStatsSql = matScope is not null
@@ -109,10 +114,11 @@ public sealed class SparePartsRepository(IDbConnectionFactory dbFactory)
                 """;
 
         await using var conn = await dbFactory.OpenConnectionAsync(ct);
+        await PendingMinMaxRepository.EnsureSchemaOnConnectionAsync(conn, null, ct);
 
         int totalMaterials = 0, totalWorkshops = 0, belowMinCount = 0;
         int openOrdersCount = 0, belowMinOrdersCount = 0, engineerOrdersCount = 0, receivedOrdersCount = 0;
-        int pendingDuplicatesCount = 0, pendingCodesCount = 0;
+        int pendingDuplicatesCount = 0, pendingCodesCount = 0, pendingMinMaxCount = 0;
         decimal totalH1 = 0m, totalH2 = 0m;
 
         await using (var cmd = new NpgsqlCommand(summarySql, conn))
@@ -131,6 +137,7 @@ public sealed class SparePartsRepository(IDbConnectionFactory dbFactory)
                 receivedOrdersCount = r.GetInt32(8);
                 pendingDuplicatesCount = r.GetInt32(9);
                 pendingCodesCount = r.GetInt32(10);
+                pendingMinMaxCount = r.GetInt32(11);
             }
         }
 
@@ -162,7 +169,8 @@ public sealed class SparePartsRepository(IDbConnectionFactory dbFactory)
             receivedOrdersCount,
             pendingDuplicatesCount,
             stats,
-            pendingCodesCount);
+            pendingCodesCount,
+            pendingMinMaxCount);
     }
 
     // ---------- Workshops ----------
@@ -396,13 +404,24 @@ public sealed class SparePartsRepository(IDbConnectionFactory dbFactory)
               """
             : "0 AS search_rank";
 
+        string? wh = WarehouseScopeFilter.Normalize(warehouse);
+        string plantProfileJoin = wh is not null
+            ? $"LEFT JOIN material_plant_profiles mpp_sel ON mpp_sel.ma_vat_tu = m.ma_vat_tu AND mpp_sel.plant_code = '{wh}'"
+            : string.Empty;
+        string tenExpr = wh is not null
+            ? "COALESCE(NULLIF(mpp_sel.ten_vat_tu_rieng, ''), m.ten_vat_tu)"
+            : "m.ten_vat_tu";
+        string specExpr = wh is not null
+            ? "COALESCE(NULLIF(mpp_sel.dac_diem_ky_thuat_rieng, ''), m.dac_diem_ky_thuat)"
+            : "m.dac_diem_ky_thuat";
+
         string dataSql = $"""
             WITH paged_materials AS (
                 SELECT
                     m.stt,
                     m.ma_vat_tu,
-                    m.ten_vat_tu,
-                    m.dac_diem_ky_thuat,
+                    {tenExpr} AS ten_vat_tu,
+                    {specExpr} AS dac_diem_ky_thuat,
                     m.nha_san_xuat,
                     m.tong_thiet_bi_su_dung,
                     m.don_vi,
@@ -423,6 +442,7 @@ public sealed class SparePartsRepository(IDbConnectionFactory dbFactory)
                 LEFT JOIN material_min_max mm   ON mm.ma_vat_tu = m.ma_vat_tu
                 LEFT JOIN warehouse_h1_stock h1 ON h1.ma_vat_tu = m.ma_vat_tu
                 LEFT JOIN warehouse_h2_stock h2 ON h2.ma_vat_tu = m.ma_vat_tu
+                {plantProfileJoin}
                 {whereClause}
                 {orderByClause}
                 LIMIT @limit OFFSET @offset
@@ -435,6 +455,7 @@ public sealed class SparePartsRepository(IDbConnectionFactory dbFactory)
                     COALESCE(SUM(mwu.thiet_bi_su_dung_qty) FILTER (WHERE mwu.workshop_code = 'ASS'), 0::numeric(18,4))::numeric(18,4) AS thiet_bi_ass,
                     COALESCE(SUM(mwu.thiet_bi_su_dung_qty) FILTER (WHERE mwu.workshop_code = 'QC'),  0::numeric(18,4))::numeric(18,4) AS thiet_bi_qc,
                     COALESCE(SUM(mwu.thiet_bi_su_dung_qty) FILTER (WHERE mwu.workshop_code = 'ME'),  0::numeric(18,4))::numeric(18,4) AS thiet_bi_me,
+                    COALESCE(SUM(mwu.thiet_bi_su_dung_qty) FILTER (WHERE mwu.workshop_code = 'ES'),  0::numeric(18,4))::numeric(18,4) AS thiet_bi_es,
                     COUNT(*) FILTER (WHERE mwu.thiet_bi_su_dung_qty > 0)::integer                                                     AS so_xuong_su_dung,
                     STRING_AGG(mwu.workshop_code, ', ' ORDER BY w.sort_order, mwu.workshop_code)
                         FILTER (WHERE mwu.thiet_bi_su_dung_qty > 0)                                                                   AS danh_sach_xuong,
@@ -443,6 +464,7 @@ public sealed class SparePartsRepository(IDbConnectionFactory dbFactory)
                     COALESCE(SUM(mwu.sl_thuc_te_qty) FILTER (WHERE mwu.workshop_code = 'ASS'), 0::numeric(18,4))::numeric(18,4)       AS thuc_te_ass,
                     COALESCE(SUM(mwu.sl_thuc_te_qty) FILTER (WHERE mwu.workshop_code = 'QC'),  0::numeric(18,4))::numeric(18,4)       AS thuc_te_qc,
                     COALESCE(SUM(mwu.sl_thuc_te_qty) FILTER (WHERE mwu.workshop_code = 'ME'),  0::numeric(18,4))::numeric(18,4)       AS thuc_te_me,
+                    COALESCE(SUM(mwu.sl_thuc_te_qty) FILTER (WHERE mwu.workshop_code = 'ES'),  0::numeric(18,4))::numeric(18,4)       AS thuc_te_es,
                     COALESCE(SUM(mwu.sl_thuc_te_qty), 0::numeric(18,4))::numeric(18,4)                                                AS tong_sl_thuc_te
                 FROM material_workshop_usage mwu
                 LEFT JOIN workshops w ON w.workshop_code = mwu.workshop_code
@@ -480,13 +502,16 @@ public sealed class SparePartsRepository(IDbConnectionFactory dbFactory)
                 GREATEST(0::numeric(18,4), pm.min_qty - (pm.ton_kho_h1 + pm.ton_kho_h2))::numeric(18,4) AS suggested_order_qty,
                 pm.effective_updated_at,
                 pm.has_h1_scope,
-                pm.has_h2_scope
+                pm.has_h2_scope,
+                COALESCE(u.thiet_bi_es,     0::numeric(18,4)) AS thiet_bi_es,
+                COALESCE(u.thuc_te_es,      0::numeric(18,4)) AS thuc_te_es
             FROM paged_materials pm
             LEFT JOIN usage_agg u ON u.ma_vat_tu = pm.ma_vat_tu
             ORDER BY pm.search_rank ASC, pm.stt ASC NULLS LAST, pm.ma_vat_tu ASC;
             """;
 
         await using var conn = await dbFactory.OpenConnectionAsync(ct);
+        await PendingMinMaxRepository.EnsureSchemaOnConnectionAsync(conn, null, ct);
 
         int total;
         await using (var cntCmd = new NpgsqlCommand(countSql, conn))
@@ -1621,5 +1646,7 @@ public sealed class SparePartsRepository(IDbConnectionFactory dbFactory)
             r.GetDecimal(27),
             includeExtendedCols && !r.IsDBNull(28) ? r.GetFieldValue<DateTimeOffset>(28) : null,
             includeExtendedCols && !r.IsDBNull(29) && r.GetBoolean(29),
-            includeExtendedCols && !r.IsDBNull(30) && r.GetBoolean(30));
+            includeExtendedCols && !r.IsDBNull(30) && r.GetBoolean(30),
+            includeExtendedCols && r.FieldCount > 31 && !r.IsDBNull(31) ? r.GetDecimal(31) : 0m,
+            includeExtendedCols && r.FieldCount > 32 && !r.IsDBNull(32) ? r.GetDecimal(32) : 0m);
 }

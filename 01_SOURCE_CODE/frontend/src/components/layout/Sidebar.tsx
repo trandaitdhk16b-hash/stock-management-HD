@@ -56,12 +56,13 @@ export function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
     if (item.badgeKey === 'duplicates' && dashboardSummary) {
       const approvalAlerts =
         (dashboardSummary.pending_duplicates_count ?? 0) +
-        (dashboardSummary.pending_codes_count ?? 0);
+        (dashboardSummary.pending_codes_count ?? 0) +
+        (dashboardSummary.pending_minmax_count ?? 0);
       if (approvalAlerts > 0) {
         return (
           <Badge
             variant="purple"
-            title={`Mã trùng: ${(dashboardSummary.pending_duplicates_count ?? 0).toLocaleString('en-US')} • Chờ gắn mã: ${(dashboardSummary.pending_codes_count ?? 0).toLocaleString('en-US')}`}
+            title={`Mã trùng: ${(dashboardSummary.pending_duplicates_count ?? 0).toLocaleString('en-US')} • Chờ gắn mã: ${(dashboardSummary.pending_codes_count ?? 0).toLocaleString('en-US')} • Thiếu Min/Max: ${(dashboardSummary.pending_minmax_count ?? 0).toLocaleString('en-US')}`}
           >
             {approvalAlerts.toLocaleString('en-US')}
           </Badge>

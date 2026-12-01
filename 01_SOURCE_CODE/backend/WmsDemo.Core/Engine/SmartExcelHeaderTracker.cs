@@ -2004,42 +2004,57 @@ public static partial class SmartExcelHeaderTracker
 
         bool abSaysH1 = HasWarehouseContext(abHeader.CombinedNormalized, "h1") && !HasWarehouseContext(abHeader.CombinedNormalized, "h2");
         bool acSaysH2 = HasWarehouseContext(acHeader.CombinedNormalized, "h2") && !HasWarehouseContext(acHeader.CombinedNormalized, "h1");
+        bool abSaysH2 = HasWarehouseContext(abHeader.CombinedNormalized, "h2") && !HasWarehouseContext(abHeader.CombinedNormalized, "h1");
+        bool acSaysH1 = HasWarehouseContext(acHeader.CombinedNormalized, "h1") && !HasWarehouseContext(acHeader.CombinedNormalized, "h2");
+
+        string normFile = NormalizeVietnamese(fileName);
+        string normSheet = NormalizeVietnamese(sheetName);
+        bool looksLikeSpareH2 = normFile.Contains("spare") || normSheet.Contains("spare")
+            || mappingsByField.Values.Any(m => m.MatchedBy == "KEY_TRACKING")
+            || mappingsByField.ContainsKey("tb_bs")
+            || mappingsByField.ContainsKey("min_qty");
+
+        if (!looksLikeSpareH2)
+        {
+            return;
+        }
+
+        if (abSaysH2 && acSaysH1)
+        {
+            // Spare H2 đã chuẩn nhãn tiêu đề (AB = H2, AC = H1) -> ánh xạ chuẩn AB -> ton_kho_h2, AC -> ton_kho_h1
+            // (không để SpareKeyMap[34]/[35] đảo ngược lại).
+            AssignMapping(mappingsByField, mappingsByCol, new DetectedColumnMapping(
+                "ton_kho_h2", GetFieldLabel("ton_kho_h2"), "AB", colAb, abHeader.Display, "TEXT_HEADER", 0.99));
+            AssignMapping(mappingsByField, mappingsByCol, new DetectedColumnMapping(
+                "ton_kho_h1", GetFieldLabel("ton_kho_h1"), "AC", colAc, acHeader.Display, "TEXT_HEADER", 0.99));
+            return;
+        }
 
         if (abSaysH1 && acSaysH2)
         {
-            string normFile = NormalizeVietnamese(fileName);
-            string normSheet = NormalizeVietnamese(sheetName);
-            bool looksLikeSpareH2 = normFile.Contains("spare") || normSheet.Contains("spare")
-                || mappingsByField.Values.Any(m => m.MatchedBy == "KEY_TRACKING")
-                || mappingsByField.ContainsKey("tb_bs")
-                || mappingsByField.ContainsKey("min_qty");
+            var abMapping = new DetectedColumnMapping(
+                "ton_kho_h2",
+                GetFieldLabel("ton_kho_h2"),
+                "AB",
+                colAb,
+                abHeader.Display,
+                "EX04_PROTECTION",
+                0.99);
 
-            if (looksLikeSpareH2)
-            {
-                var abMapping = new DetectedColumnMapping(
-                    "ton_kho_h2",
-                    GetFieldLabel("ton_kho_h2"),
-                    "AB",
-                    colAb,
-                    abHeader.Display,
-                    "EX04_PROTECTION",
-                    0.99);
+            var acMapping = new DetectedColumnMapping(
+                "ton_kho_h1",
+                GetFieldLabel("ton_kho_h1"),
+                "AC",
+                colAc,
+                acHeader.Display,
+                "EX04_PROTECTION",
+                0.99);
 
-                var acMapping = new DetectedColumnMapping(
-                    "ton_kho_h1",
-                    GetFieldLabel("ton_kho_h1"),
-                    "AC",
-                    colAc,
-                    acHeader.Display,
-                    "EX04_PROTECTION",
-                    0.99);
+            AssignMapping(mappingsByField, mappingsByCol, abMapping);
+            AssignMapping(mappingsByField, mappingsByCol, acMapping);
 
-                AssignMapping(mappingsByField, mappingsByCol, abMapping);
-                AssignMapping(mappingsByField, mappingsByCol, acMapping);
-
-                warnings.Add(
-                    "EX-04: Phát hiện nhãn cột Spare H2 bị đảo (AB='H1' / AC='H2'). Hệ thống đã tự động bảo vệ và ánh xạ chuẩn AB -> ton_kho_h2, AC -> ton_kho_h1.");
-            }
+            warnings.Add(
+                "EX-04: Phát hiện nhãn cột Spare H2 bản cũ bị đảo (AB='H1' / AC='H2'). Hệ thống đã tự động bảo vệ và ánh xạ chuẩn AB -> ton_kho_h2, AC -> ton_kho_h1.");
         }
     }
 
