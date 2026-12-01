@@ -1128,6 +1128,104 @@ public sealed class ImportPipelineRepository(IDbConnectionFactory dbFactory)
         await cmd.ExecuteNonQueryAsync(ct);
     }
 
+    internal static string? InferTargetPlantFromBatch(string? sourceType, string? fileName)
+    {
+        if (string.Equals(sourceType, ImportSourceTypes.SPARE_H1, StringComparison.OrdinalIgnoreCase))
+        {
+            return "H1";
+        }
+        if (string.Equals(sourceType, ImportSourceTypes.SPARE_H2, StringComparison.OrdinalIgnoreCase))
+        {
+            return "H2";
+        }
+        if (!string.IsNullOrWhiteSpace(fileName))
+        {
+            string upper = fileName.ToUpperInvariant();
+            bool hasH1 = upper.Contains("H1") || upper.Contains("HTMV1");
+            bool hasH2 = upper.Contains("H2") || upper.Contains("HTMV2");
+            if (hasH1 && !hasH2) return "H1";
+            if (hasH2 && !hasH1) return "H2";
+            if (hasH1 && hasH2) return "BOTH";
+        }
+        return null;
+    }
+
+    internal static string? NormalizeTargetPlant(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return null;
+        return raw.Trim().ToUpperInvariant() switch
+        {
+            "H1" or "HTMV1" => "H1",
+            "H2" or "HTMV2" => "H2",
+            "BOTH" or "ALL" or "H1+H2" or "H1_H2" => "BOTH",
+            _ => null
+        };
+    }
+
+    internal static PayloadMaterialData ApplyMaterialOverride(
+        PayloadMaterialData baseData,
+        MaterialUpsertOverrideDto? ov,
+        string? resolvedTargetPlant)
+    {
+        if (ov is null)
+        {
+            return baseData;
+        }
+
+        string? plant = NormalizeTargetPlant(ov.TargetPlant) ?? resolvedTargetPlant;
+        bool applyH1 = plant is null or "H1" or "BOTH";
+        bool applyH2 = plant is null or "H2" or "BOTH";
+
+        var workshops = new Dictionary<string, (decimal Allocated, decimal Actual)>(
+            baseData.WorkshopUsages, StringComparer.OrdinalIgnoreCase);
+
+        if (!string.IsNullOrWhiteSpace(ov.XuongSuDung))
+        {
+            string[] tokens = ov.XuongSuDung
+                .Split(new[] { ',', ';', '/', '|', '+' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            foreach (string tok in tokens)
+            {
+                string wsCode = SparePartsRepository.NormalizeWorkshopCode(tok);
+                if (!string.IsNullOrWhiteSpace(wsCode) && !workshops.ContainsKey(wsCode))
+                {
+                    workshops[wsCode] = (1m, 1m);
+                }
+            }
+        }
+
+        decimal? minVal = ov.MinQty.HasValue ? Math.Max(0m, ov.MinQty.Value) : baseData.MinQty;
+        decimal? maxVal = ov.MaxQty.HasValue ? Math.Max(0m, ov.MaxQty.Value) : baseData.MaxQty;
+        if (minVal.HasValue && maxVal.HasValue && maxVal.Value < minVal.Value)
+        {
+            maxVal = minVal.Value;
+        }
+
+        return baseData with
+        {
+            TenVatTu = !string.IsNullOrWhiteSpace(ov.TenVatTu) ? ov.TenVatTu.Trim() : baseData.TenVatTu,
+            DacDiemKyThuat = ov.DacDiemKyThuat is not null ? NullIfBlank(ov.DacDiemKyThuat) : baseData.DacDiemKyThuat,
+            NhaSanXuat = ov.NhaSanXuat is not null ? NullIfBlank(ov.NhaSanXuat) : baseData.NhaSanXuat,
+            DonVi = !string.IsNullOrWhiteSpace(ov.DonVi) ? ov.DonVi.Trim() : baseData.DonVi,
+            TongThietBiSuDung = ov.TongThietBiSuDung is not null ? NullIfBlank(ov.TongThietBiSuDung) : baseData.TongThietBiSuDung,
+            MinQty = minVal,
+            MaxQty = maxVal,
+            TonKhoH1 = ov.TonKhoH1.HasValue ? Math.Max(0m, ov.TonKhoH1.Value) : baseData.TonKhoH1,
+            TonKhoH2 = ov.TonKhoH2.HasValue ? Math.Max(0m, ov.TonKhoH2.Value) : baseData.TonKhoH2,
+            H1ViTri = (applyH1 && ov.ViTri is not null) ? NullIfBlank(ov.ViTri) : baseData.H1ViTri,
+            H2ViTri = (applyH2 && ov.ViTri is not null) ? NullIfBlank(ov.ViTri) : baseData.H2ViTri,
+            H1NguoiDat = (applyH1 && ov.NguoiDat is not null) ? NullIfBlank(ov.NguoiDat) : baseData.H1NguoiDat,
+            H2NguoiDat = (applyH2 && ov.NguoiDat is not null) ? NullIfBlank(ov.NguoiDat) : baseData.H2NguoiDat,
+            H1MucDich = (applyH1 && ov.MucDich is not null) ? NullIfBlank(ov.MucDich) : baseData.H1MucDich,
+            H2MucDich = (applyH2 && ov.MucDich is not null) ? NullIfBlank(ov.MucDich) : baseData.H2MucDich,
+            XuongSuDung = ov.XuongSuDung is not null ? NullIfBlank(ov.XuongSuDung) : baseData.XuongSuDung,
+            SpareNguoiDat = ov.NguoiDat is not null ? NullIfBlank(ov.NguoiDat) : baseData.SpareNguoiDat,
+            SpareMucDich = ov.MucDich is not null ? NullIfBlank(ov.MucDich) : baseData.SpareMucDich,
+            MucDoUuTien = ov.MucDoUuTien is >= 1 and <= 3 ? ov.MucDoUuTien : baseData.MucDoUuTien,
+            GhiChu = ov.GhiChu is not null ? NullIfBlank(ov.GhiChu) : baseData.GhiChu,
+            WorkshopUsages = workshops
+        };
+    }
+
     internal static async Task UpsertSingleMaterialFromPayloadAsync(
         NpgsqlConnection conn,
         NpgsqlTransaction tx,
@@ -1136,7 +1234,8 @@ public sealed class ImportPipelineRepository(IDbConnectionFactory dbFactory)
         bool insertOnly,
         Guid actorUserId,
         string actorUsername,
-        CancellationToken ct)
+        CancellationToken ct,
+        string? targetPlant = null)
     {
         string code = Truncate(targetMaVatTu.Trim(), 64)!;
         string ten = string.IsNullOrWhiteSpace(data.TenVatTu) ? code : data.TenVatTu.Trim();
@@ -1313,6 +1412,109 @@ public sealed class ImportPipelineRepository(IDbConnectionFactory dbFactory)
                 await uCmd.ExecuteNonQueryAsync(ct);
             }
         }
+
+        // Material Plant Profiles (Spare H1 / H2) — ensures resolved/assigned materials appear in Spare H1/H2 & PO Below-Min immediately
+        string? normalizedPlant = NormalizeTargetPlant(targetPlant);
+        var plantsToUpsert = new List<string>(2);
+        if (normalizedPlant == "H1")
+        {
+            plantsToUpsert.Add("H1");
+        }
+        else if (normalizedPlant == "H2")
+        {
+            plantsToUpsert.Add("H2");
+        }
+        else if (normalizedPlant == "BOTH")
+        {
+            plantsToUpsert.Add("H1");
+            plantsToUpsert.Add("H2");
+        }
+        else
+        {
+            if (data.TonKhoH1.HasValue || !string.IsNullOrWhiteSpace(data.H1ViTri) || !string.IsNullOrWhiteSpace(data.H1NguoiDat))
+            {
+                plantsToUpsert.Add("H1");
+            }
+            if (data.TonKhoH2.HasValue || !string.IsNullOrWhiteSpace(data.H2ViTri) || !string.IsNullOrWhiteSpace(data.H2NguoiDat))
+            {
+                plantsToUpsert.Add("H2");
+            }
+            if (plantsToUpsert.Count == 0)
+            {
+                plantsToUpsert.Add("H1");
+            }
+        }
+
+        string? profileWs = NullIfBlank(data.XuongSuDung);
+        if (profileWs is null && data.WorkshopUsages.Count > 0)
+        {
+            var activeWs = data.WorkshopUsages
+                .Where(kv => kv.Value.Allocated > 0m || kv.Value.Actual > 0m)
+                .Select(kv => kv.Key.ToUpperInvariant())
+                .OrderBy(x => x)
+                .ToList();
+            if (activeWs.Count > 0) profileWs = string.Join(", ", activeWs);
+        }
+
+        decimal actualChuyen = data.WorkshopUsages.Count > 0
+            ? Math.Max(0m, decimal.Round(data.WorkshopUsages.Values.Sum(v => v.Actual), 4))
+            : 0m;
+
+        const string upsertProfileSingleSql = """
+            INSERT INTO material_plant_profiles (
+                ma_vat_tu, plant_code, min_qty, max_qty, sl_thuc_te_chuyen,
+                muc_do_uu_tien, xuong_su_dung, nguoi_yeu_cau, muc_dich_su_dung, ghi_chu,
+                updated_by_user_id, updated_by, updated_at
+            ) VALUES (
+                @ma, @plant, @min_q, @max_q, @act_q,
+                @prio, @xuong, @nguoi_yc, @muc_dich, @ghi_chu,
+                @uid, @u, NOW()
+            )
+            ON CONFLICT (ma_vat_tu, plant_code) DO UPDATE SET
+                min_qty = CASE WHEN @has_min THEN EXCLUDED.min_qty ELSE material_plant_profiles.min_qty END,
+                max_qty = GREATEST(
+                    CASE WHEN @has_min THEN EXCLUDED.min_qty ELSE material_plant_profiles.min_qty END,
+                    CASE WHEN @has_max THEN EXCLUDED.max_qty ELSE material_plant_profiles.max_qty END
+                ),
+                sl_thuc_te_chuyen = CASE WHEN EXCLUDED.sl_thuc_te_chuyen > 0 THEN EXCLUDED.sl_thuc_te_chuyen ELSE material_plant_profiles.sl_thuc_te_chuyen END,
+                muc_do_uu_tien = COALESCE(@prio_override, material_plant_profiles.muc_do_uu_tien),
+                xuong_su_dung = COALESCE(NULLIF(EXCLUDED.xuong_su_dung, ''), material_plant_profiles.xuong_su_dung),
+                nguoi_yeu_cau = COALESCE(NULLIF(EXCLUDED.nguoi_yeu_cau, ''), material_plant_profiles.nguoi_yeu_cau),
+                muc_dich_su_dung = COALESCE(NULLIF(EXCLUDED.muc_dich_su_dung, ''), material_plant_profiles.muc_dich_su_dung),
+                ghi_chu = COALESCE(NULLIF(EXCLUDED.ghi_chu, ''), material_plant_profiles.ghi_chu),
+                updated_by_user_id = EXCLUDED.updated_by_user_id,
+                updated_by = EXCLUDED.updated_by,
+                updated_at = NOW();
+            """;
+
+        foreach (string plantCode in plantsToUpsert)
+        {
+            string? nguoiYc = Truncate(
+                NullIfBlank(data.SpareNguoiDat)
+                ?? (plantCode == "H1" ? NullIfBlank(data.H1NguoiDat) : NullIfBlank(data.H2NguoiDat)), 100);
+            string? mucDich = NullIfBlank(data.SpareMucDich)
+                ?? (plantCode == "H1" ? NullIfBlank(data.H1MucDich) : NullIfBlank(data.H2MucDich));
+            short prioVal = data.MucDoUuTien is >= 1 and <= 3 ? data.MucDoUuTien.Value : (short)2;
+
+            await using var pCmd = new NpgsqlCommand(upsertProfileSingleSql, conn, tx);
+            pCmd.Parameters.AddWithValue("ma", code);
+            pCmd.Parameters.AddWithValue("plant", plantCode);
+            pCmd.Parameters.AddWithValue("min_q", minVal);
+            pCmd.Parameters.AddWithValue("max_q", maxVal);
+            pCmd.Parameters.AddWithValue("has_min", data.MinQty.HasValue);
+            pCmd.Parameters.AddWithValue("has_max", data.MaxQty.HasValue);
+            pCmd.Parameters.AddWithValue("act_q", actualChuyen);
+            pCmd.Parameters.AddWithValue("prio", prioVal);
+            pCmd.Parameters.Add("prio_override", NpgsqlDbType.Smallint).Value =
+                data.MucDoUuTien is >= 1 and <= 3 ? data.MucDoUuTien.Value : DBNull.Value;
+            pCmd.Parameters.Add("xuong", NpgsqlDbType.Varchar).Value = (object?)Truncate(profileWs, 120) ?? DBNull.Value;
+            pCmd.Parameters.Add("nguoi_yc", NpgsqlDbType.Varchar).Value = (object?)nguoiYc ?? DBNull.Value;
+            pCmd.Parameters.Add("muc_dich", NpgsqlDbType.Text).Value = (object?)mucDich ?? DBNull.Value;
+            pCmd.Parameters.Add("ghi_chu", NpgsqlDbType.Text).Value = (object?)NullIfBlank(data.GhiChu) ?? DBNull.Value;
+            pCmd.Parameters.AddWithValue("uid", actorUserId);
+            pCmd.Parameters.AddWithValue("u", updatedBy);
+            await pCmd.ExecuteNonQueryAsync(ct);
+        }
     }
 
     internal static string SerializeRowPayload(ParsedExcelRow row)
@@ -1459,7 +1661,7 @@ public sealed class ImportPipelineRepository(IDbConnectionFactory dbFactory)
             }
         }
 
-        foreach (string ws in new[] { "BS", "PS", "ASS", "QC", "ME" })
+        foreach (string ws in new[] { "BS", "PS", "ASS", "QC", "ME", "ES" })
         {
             string lower = ws.ToLowerInvariant();
             decimal? tb = ws == "ASS"
@@ -1475,6 +1677,9 @@ public sealed class ImportPipelineRepository(IDbConnectionFactory dbFactory)
                 usages[ws] = (safeTb, safeTt);
             }
         }
+
+        int? prioInt = GetInt("muc_do_uu_tien", "mucDoUuTien");
+        short? prio = prioInt is >= 1 and <= 3 ? (short)prioInt.Value : null;
 
         return new PayloadMaterialData(
             Stt: GetInt("stt"),
@@ -1500,7 +1705,12 @@ public sealed class ImportPipelineRepository(IDbConnectionFactory dbFactory)
             H2Md: GetStr("h2_md", "md_h2"),
             H2PhanLoai: GetStr("h2_phan_loai", "phan_loai_h2"),
             H2ThoiGianNhap: GetDate("h2_thoi_gian_nhap"),
-            WorkshopUsages: usages);
+            WorkshopUsages: usages,
+            XuongSuDung: GetStr("xuong_su_dung", "xuongSuDung"),
+            SpareNguoiDat: GetStr("spare_nguoi_dat", "nguoi_dat", "nguoi_yeu_cau"),
+            SpareMucDich: GetStr("spare_muc_dich", "muc_dich", "muc_dich_su_dung"),
+            MucDoUuTien: prio,
+            GhiChu: GetStr("ghi_chu", "ghiChu", "note"));
     }
 
     private static bool TryGetPropertyIgnoreCase(JsonElement obj, string name, out JsonElement value)
@@ -1569,4 +1779,9 @@ internal sealed record PayloadMaterialData(
     string? H2Md,
     string? H2PhanLoai,
     DateTimeOffset? H2ThoiGianNhap,
-    Dictionary<string, (decimal Allocated, decimal Actual)> WorkshopUsages);
+    Dictionary<string, (decimal Allocated, decimal Actual)> WorkshopUsages,
+    string? XuongSuDung = null,
+    string? SpareNguoiDat = null,
+    string? SpareMucDich = null,
+    short? MucDoUuTien = null,
+    string? GhiChu = null);

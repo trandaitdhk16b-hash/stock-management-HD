@@ -530,6 +530,39 @@ export interface ExistingMaterialSnapshot {
   ten_vat_tu: string;
   don_vi: string;
   nha_san_xuat: string | null;
+  dac_diem_ky_thuat?: string | null;
+  ton_kho_h1?: number | null;
+  ton_kho_h2?: number | null;
+  min_qty?: number | null;
+  max_qty?: number | null;
+  h1_vi_tri?: string | null;
+  h2_vi_tri?: string | null;
+  h1_nguoi_dat?: string | null;
+  h2_nguoi_dat?: string | null;
+  h1_muc_dich?: string | null;
+  h2_muc_dich?: string | null;
+  danh_sach_xuong?: string | null;
+  has_h1_profile?: boolean;
+  has_h2_profile?: boolean;
+}
+
+export interface MaterialUpsertOverridePayload {
+  ten_vat_tu?: string | null;
+  dac_diem_ky_thuat?: string | null;
+  nha_san_xuat?: string | null;
+  don_vi?: string | null;
+  tong_thiet_bi_su_dung?: string | null;
+  min_qty?: number | null;
+  max_qty?: number | null;
+  ton_kho_h1?: number | null;
+  ton_kho_h2?: number | null;
+  target_plant?: 'H1' | 'H2' | 'BOTH' | null;
+  nguoi_dat?: string | null;
+  muc_dich?: string | null;
+  vi_tri?: string | null;
+  xuong_su_dung?: string | null;
+  muc_do_uu_tien?: 1 | 2 | 3 | null;
+  ghi_chu?: string | null;
 }
 
 export interface DuplicateMaterialQueueDto {
@@ -549,6 +582,10 @@ export interface DuplicateMaterialQueueDto {
   resolved_by: string | null;
   resolved_at: string | null;
   created_at: string;
+  batch_file_name?: string | null;
+  batch_source_type?: string | null;
+  group_total_count?: number;
+  group_pending_count?: number;
 }
 
 export interface DuplicateQueueListResponse {
@@ -563,6 +600,20 @@ export interface ResolveDuplicateGroupPayload {
   target_ma_vat_tu?: string | null;
   resolution_note?: string | null;
   preferred_queue_id?: number | null;
+  override_data?: MaterialUpsertOverridePayload | null;
+}
+
+export interface ResolveDuplicateBulkPayload {
+  queue_ids?: number[];
+  resolution_action: 'MERGE_SUM' | 'MERGE_OVERWRITE' | 'IGNORE';
+  resolution_note?: string | null;
+  apply_all_pending?: boolean;
+}
+
+export interface ResolveDuplicateBulkResponse {
+  resolved_groups: number;
+  resolved_rows: number;
+  updated_codes: string[];
 }
 
 export interface PendingCodeMaterialDto {
@@ -578,6 +629,8 @@ export interface PendingCodeMaterialDto {
   note: string | null;
   assigned_at: string | null;
   created_at: string;
+  batch_file_name?: string | null;
+  batch_source_type?: string | null;
 }
 
 export interface PendingCodeListResponse {
@@ -589,6 +642,7 @@ export interface PendingCodeListResponse {
 export interface AssignPendingCodePayload {
   assigned_ma_vat_tu: string;
   note?: string | null;
+  override_data?: MaterialUpsertOverridePayload | null;
 }
 
 export interface ResetCoreDataResponse {

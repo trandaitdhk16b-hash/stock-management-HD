@@ -110,4 +110,52 @@ public sealed class DuplicatesController(DuplicateStagingRepository repo) : Cont
             return StatusCode(ex.HttpStatus, new ApiErrorResponse(ex.ErrorCode, ex.Message));
         }
     }
+
+    [HttpPost("resolve-bulk")]
+    public async Task<IActionResult> ResolveDuplicateBulk(
+        [FromBody] ResolveDuplicateBulkRequest req,
+        CancellationToken ct = default)
+    {
+        CallerIdentity? caller = User.ToCallerIdentity();
+        if (caller is null)
+        {
+            return Unauthorized(new ApiErrorResponse(ErrorCodes.ErrUnauthorized, "Token không hợp lệ."));
+        }
+
+        if (!RbacPolicy.IsAdminOrManager(caller.Role))
+        {
+            return StatusCode(StatusCodes.Status403Forbidden,
+                new ApiErrorResponse(ErrorCodes.ErrForbiddenRole, "Chỉ ADMIN hoặc MANAGER mới được phép đồng bộ hàng loạt mã vật tư trùng."));
+        }
+
+        if (req is null || (!req.ApplyAllPending && (req.QueueIds is null || req.QueueIds.Count == 0)))
+        {
+            return BadRequest(new ApiErrorResponse(ErrorCodes.ErrValidation, "Bắt buộc chọn ít nhất 1 dòng hoặc chọn Đồng bộ tất cả."));
+        }
+
+        if (string.IsNullOrWhiteSpace(req.ResolutionAction) ||
+            !DuplicateResolutionActions.All.Contains(req.ResolutionAction.Trim()))
+        {
+            return BadRequest(new ApiErrorResponse(
+                ErrorCodes.ErrValidation,
+                "resolution_action chỉ chấp nhận: MERGE_SUM, MERGE_OVERWRITE hoặc IGNORE."));
+        }
+
+        try
+        {
+            var (resolvedGroups, resolvedRows, updatedCodes) = await repo.ResolveDuplicateBulkAsync(
+                req, caller.UserId, caller.Username, caller.FullName, ct);
+
+            return Ok(new
+            {
+                resolved_groups = resolvedGroups,
+                resolved_rows = resolvedRows,
+                updated_codes = updatedCodes
+            });
+        }
+        catch (BusinessRuleException ex)
+        {
+            return StatusCode(ex.HttpStatus, new ApiErrorResponse(ex.ErrorCode, ex.Message));
+        }
+    }
 }

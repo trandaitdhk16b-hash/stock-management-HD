@@ -79,8 +79,11 @@ public sealed class PendingCodeRepository(IDbConnectionFactory dbFactory)
                 p.assigned_by,
                 p.note,
                 p.assigned_at,
-                p.created_at
+                p.created_at,
+                b.file_name,
+                b.source_type
             FROM pending_code_materials p
+            LEFT JOIN import_batches b ON b.batch_id = p.batch_id
             {whereClause}
             ORDER BY CASE WHEN p.status = 'PENDING' THEN 0 ELSE 1 END,
                      p.batch_id DESC,
@@ -113,7 +116,7 @@ public sealed class PendingCodeRepository(IDbConnectionFactory dbFactory)
             await using var r = await cmd.ExecuteReaderAsync(ct);
             while (await r.ReadAsync(ct))
             {
-                items.Add(MapPendingRow(r));
+                items.Add(MapPendingRow(r, hasBatchCols: true));
             }
         }
 
@@ -127,7 +130,8 @@ public sealed class PendingCodeRepository(IDbConnectionFactory dbFactory)
         Guid actorUserId,
         string actorUsername,
         string actorFullName,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        MaterialUpsertOverrideDto? overrideData = null)
     {
         string normalizedCode = ExcelImportPipelineEngine.NormalizeCode(assignedMaVatTu);
         if (ExcelImportPipelineEngine.DetectPendingCodeIssue(normalizedCode) is not null)
@@ -136,6 +140,27 @@ public sealed class PendingCodeRepository(IDbConnectionFactory dbFactory)
                 400,
                 ErrorCodes.ErrValidation,
                 "assigned_ma_vat_tu không hợp lệ (rỗng, mã tạm hoặc mơ hồ).");
+        }
+
+        if (overrideData is not null)
+        {
+            if (overrideData.MinQty.HasValue && overrideData.MinQty.Value < 0m)
+            {
+                throw new BusinessRuleException(400, ErrorCodes.ErrValidation, "Định mức Min phải >= 0.");
+            }
+            if (overrideData.MaxQty.HasValue && overrideData.MaxQty.Value < 0m)
+            {
+                throw new BusinessRuleException(400, ErrorCodes.ErrValidation, "Định mức Max phải >= 0.");
+            }
+            if (overrideData.MinQty.HasValue && overrideData.MaxQty.HasValue && overrideData.MaxQty.Value < overrideData.MinQty.Value)
+            {
+                throw new BusinessRuleException(400, ErrorCodes.ErrValidation, "Định mức Max phải >= Min.");
+            }
+            if ((overrideData.TonKhoH1.HasValue && overrideData.TonKhoH1.Value < 0m)
+                || (overrideData.TonKhoH2.HasValue && overrideData.TonKhoH2.Value < 0m))
+            {
+                throw new BusinessRuleException(400, ErrorCodes.ErrValidation, "Số lượng thực tế nhập kho phải >= 0.");
+            }
         }
 
         string actorDisplay = ImportPipelineRepository.Truncate(
@@ -158,7 +183,11 @@ public sealed class PendingCodeRepository(IDbConnectionFactory dbFactory)
                 $"Dòng chờ gắn mã #{pendingId} đã ở trạng thái '{before.Status}', không thể gắn mã lại.");
         }
 
-        PayloadMaterialData payload = ImportPipelineRepository.ParsePayload(before.RawPayloadJson);
+        string? batchPlant = ImportPipelineRepository.InferTargetPlantFromBatch(before.BatchSourceType, before.BatchFileName);
+        string? resolvedPlant = ImportPipelineRepository.NormalizeTargetPlant(overrideData?.TargetPlant) ?? batchPlant;
+
+        PayloadMaterialData basePayload = ImportPipelineRepository.ParsePayload(before.RawPayloadJson);
+        PayloadMaterialData payload = ImportPipelineRepository.ApplyMaterialOverride(basePayload, overrideData, resolvedPlant);
 
         // Check if code already exists in materials
         ExistingMaterialSnapshot? existing = null;
@@ -182,28 +211,29 @@ public sealed class PendingCodeRepository(IDbConnectionFactory dbFactory)
             }
         }
 
+        Dictionary<string, object?>? beforeMaterialSnapshot = existing is not null
+            ? await AuditLogService.LoadMaterialAuditSnapshotAsync(conn, tx, existing.MaVatTu, ct)
+            : null;
+
         string targetStatus;
         string? storedAssignedCode;
 
         if (existing is null)
         {
-            // Insert directly into materials + child tables
             await ImportPipelineRepository.UpsertSingleMaterialFromPayloadAsync(
-                conn, tx, normalizedCode, payload, insertOnly: true, actorUserId, actorUsername, ct);
+                conn, tx, normalizedCode, payload, insertOnly: true, actorUserId, actorUsername, ct, resolvedPlant);
             targetStatus = "ASSIGNED_TO_DB";
             storedAssignedCode = ImportPipelineRepository.Truncate(normalizedCode, 64);
         }
-        else if (MatchesExisting(payload, existing))
+        else if (MatchesExisting(payload, existing) || overrideData is not null)
         {
-            // Identity matches DB -> update stock/min-max/usages cleanly
             await ImportPipelineRepository.UpsertSingleMaterialFromPayloadAsync(
-                conn, tx, existing.MaVatTu, payload, insertOnly: false, actorUserId, actorUsername, ct);
+                conn, tx, existing.MaVatTu, payload, insertOnly: false, actorUserId, actorUsername, ct, resolvedPlant);
             targetStatus = "ASSIGNED_TO_DB";
             storedAssignedCode = existing.MaVatTu;
         }
         else
         {
-            // Conflicts with existing DB material -> route to duplicate_material_queue
             const string insertDupSql = """
                 INSERT INTO duplicate_material_queue (
                     batch_id, source_row_number, raw_ma_vat_tu, normalized_ma_vat_tu,
@@ -264,11 +294,45 @@ public sealed class PendingCodeRepository(IDbConnectionFactory dbFactory)
         await ImportPipelineRepository.RefreshBatchStatusAsync(conn, tx, before.BatchId, ct);
 
         PendingCodeMaterialDto after = (await LoadByIdForUpdateAsync(conn, tx, pendingId, ct))!;
+        Dictionary<string, object?>? afterMaterialSnapshot = storedAssignedCode is not null && targetStatus == "ASSIGNED_TO_DB"
+            ? await AuditLogService.LoadMaterialAuditSnapshotAsync(conn, tx, storedAssignedCode, ct)
+            : null;
 
+        object beforeAudit = beforeMaterialSnapshot is not null
+            ? beforeMaterialSnapshot
+            : new Dictionary<string, object?>
+            {
+                ["ma_vat_tu"] = before.RawMaVatTu ?? "(Chưa có mã)",
+                ["ten_vat_tu"] = basePayload.TenVatTu,
+                ["dac_diem_ky_thuat"] = basePayload.DacDiemKyThuat,
+                ["nha_san_xuat"] = basePayload.NhaSanXuat,
+                ["don_vi"] = basePayload.DonVi,
+                ["min_qty"] = basePayload.MinQty,
+                ["max_qty"] = basePayload.MaxQty,
+                ["ton_kho_h1"] = basePayload.TonKhoH1,
+                ["ton_kho_h2"] = basePayload.TonKhoH2,
+                ["trang_thai"] = before.Status
+            };
+
+        object afterAudit = afterMaterialSnapshot is not null
+            ? new Dictionary<string, object?>(afterMaterialSnapshot)
+            {
+                ["pending_id"] = pendingId,
+                ["trang_thai"] = after.Status
+            }
+            : new Dictionary<string, object?>
+            {
+                ["pending_id"] = pendingId,
+                ["ma_vat_tu"] = after.AssignedMaVatTu,
+                ["trang_thai"] = after.Status,
+                ["ghi_chu"] = after.Note
+            };
+
+        string auditScope = resolvedPlant is "H1" or "H2" ? resolvedPlant : "ALL";
         await AuditLogService.WriteOnConnectionAsync(
-            conn, tx, "ALL", "pending_code_materials", pendingId.ToString(), "ASSIGN_PENDING_CODE",
-            new { before.Status, before.RawMaVatTu, before.IssueType },
-            new { after.Status, after.AssignedMaVatTu, after.Note },
+            conn, tx, auditScope, "materials", storedAssignedCode ?? pendingId.ToString(), "ASSIGN_PENDING_CODE",
+            beforeAudit,
+            afterAudit,
             actorUserId,
             note,
             ct);
@@ -329,8 +393,8 @@ public sealed class PendingCodeRepository(IDbConnectionFactory dbFactory)
 
         await AuditLogService.WriteOnConnectionAsync(
             conn, tx, "ALL", "pending_code_materials", pendingId.ToString(), "CANCEL_PENDING_CODE",
-            new { before.Status, before.RawMaVatTu, before.IssueType },
-            new { after.Status, after.Note },
+            new { ma_vat_tu = before.RawMaVatTu ?? "(Trống)", trang_thai = before.Status, loai_loi = before.IssueType },
+            new { trang_thai = after.Status, ghi_chu = after.Note },
             actorUserId,
             note,
             ct);
@@ -370,20 +434,22 @@ public sealed class PendingCodeRepository(IDbConnectionFactory dbFactory)
     {
         const string sql = """
             SELECT
-                pending_id, batch_id, source_row_number, raw_ma_vat_tu, issue_type,
-                raw_payload::text, assigned_ma_vat_tu, status, assigned_by, note, assigned_at, created_at
-            FROM pending_code_materials
-            WHERE pending_id = @id
-            FOR UPDATE;
+                p.pending_id, p.batch_id, p.source_row_number, p.raw_ma_vat_tu, p.issue_type,
+                p.raw_payload::text, p.assigned_ma_vat_tu, p.status, p.assigned_by, p.note, p.assigned_at, p.created_at,
+                b.file_name, b.source_type
+            FROM pending_code_materials p
+            LEFT JOIN import_batches b ON b.batch_id = p.batch_id
+            WHERE p.pending_id = @id
+            FOR UPDATE OF p;
             """;
 
         await using var cmd = new NpgsqlCommand(sql, conn, tx);
         cmd.Parameters.AddWithValue("id", pendingId);
         await using var r = await cmd.ExecuteReaderAsync(ct);
-        return await r.ReadAsync(ct) ? MapPendingRow(r) : null;
+        return await r.ReadAsync(ct) ? MapPendingRow(r, hasBatchCols: true) : null;
     }
 
-    private static PendingCodeMaterialDto MapPendingRow(NpgsqlDataReader r) =>
+    private static PendingCodeMaterialDto MapPendingRow(NpgsqlDataReader r, bool hasBatchCols) =>
         new(
             PendingId: r.GetInt64(0),
             BatchId: r.GetInt64(1),
@@ -396,5 +462,7 @@ public sealed class PendingCodeRepository(IDbConnectionFactory dbFactory)
             AssignedBy: r.IsDBNull(8) ? null : r.GetString(8),
             Note: r.IsDBNull(9) ? null : r.GetString(9),
             AssignedAt: r.IsDBNull(10) ? null : r.GetFieldValue<DateTimeOffset>(10),
-            CreatedAt: r.GetFieldValue<DateTimeOffset>(11));
+            CreatedAt: r.GetFieldValue<DateTimeOffset>(11),
+            BatchFileName: hasBatchCols && !r.IsDBNull(12) ? r.GetString(12) : null,
+            BatchSourceType: hasBatchCols && !r.IsDBNull(13) ? r.GetString(13) : null);
 }

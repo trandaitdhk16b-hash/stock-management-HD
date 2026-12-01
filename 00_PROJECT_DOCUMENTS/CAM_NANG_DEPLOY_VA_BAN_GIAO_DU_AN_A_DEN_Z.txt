@@ -1,0 +1,618 @@
+================================================================================
+         CẨM NANG THỰC CHIẾN TỪ A ĐẾN Z CHO NGƯỜI MỚI BẮT ĐẦU:
+   QUY TRÌNH ĐÓNG GÓI, ĐẨY GITHUB, DEPLOY CLOUD 24/7 (RENDER + SUPABASE),
+           SỬA LỖI, KIỂM THỬ UAT VÀ BÀN GIAO PHẦN MỀM CHO KHÁCH
+================================================================================
+Dự án mẫu thực chiến : Phần mềm Quản lý Kho WMS (HTMV1 & HTMV2)
+Repo GitHub mẫu      : https://github.com/trandaitdhk16b-hash/stock-management-HD
+URL Cloud 24/7 mẫu   : https://stock-management-hd.onrender.com
+Ngày tổng hợp        : 30/11/2026 (tổng hợp toàn bộ quá trình làm thực tế từ
+                       sáng tới nay — đã lược bỏ các bước thử nghiệm cũ không
+                       còn dùng, chốt đúng quy trình chuẩn để áp dụng lại cho
+                       dự án này và mọi dự án mới sau này).
+Lưu ý bảo mật        : Tài liệu KHÔNG chứa mật khẩu thật, JWT Secret thật hay
+                       API Key thật. Mọi giá trị bí mật được thay bằng <...>.
+
+================================================================================
+MỤC LỤC 10 GIAI ĐOẠN TỪ A ĐẾN Z
+================================================================================
+  PHẦN MỞ ĐẦU : Bức tranh tổng thể, Từ điển cho người mới & Chọn đúng hạ tầng
+  GIAI ĐOẠN 1 : Kiểm tra chất lượng code & đối chiếu dữ liệu trước khi lên mạng
+  GIAI ĐOẠN 2 : Đóng gói phần mềm bằng Docker (Dockerfile & .dockerignore)
+  GIAI ĐOẠN 3 : Khóa bảo mật .gitignore & Đẩy mã nguồn sạch lên GitHub
+  GIAI ĐOẠN 4 : Tạo Database chạy 24/7 trên Supabase (và bẫy IPv6/IPv4)
+  GIAI ĐOẠN 5 : Nạp dữ liệu từ máy Local lên Supabase an toàn (không qua GitHub)
+  GIAI ĐOẠN 6 : Deploy Web App chạy 24/7 lên Render & Xử lý lỗi thực tế
+  GIAI ĐOẠN 7 : Kiểm chứng End-to-End 5 bước trước khi gửi link cho khách UAT
+  GIAI ĐOẠN 8 : Dọn sạch hạ tầng tạm cũ & Chốt mô hình 2 môi trường chuẩn
+  GIAI ĐOẠN 9 : Quy trình sửa lỗi / bổ sung tính năng khi khách đang UAT (CI/CD)
+  GIAI ĐOẠN 10: Quy trình Nghiệm thu, Vệ sinh bảo mật & Bàn giao chính thức (P6)
+  PHỤ LỤC     : Bảng Checklist tóm tắt 1 trang dùng cho mọi dự án mới
+
+
+================================================================================
+PHẦN MỞ ĐẦU: BỨC TRANH TỔNG THỂ & TỪ ĐIỂN CHO NGƯỜI MỚI
+================================================================================
+
+1. SƠ ĐỒ HOẠT ĐỘNG THỰC TẾ CỦA PHẦN MỀM HIỆN TẠI (2 MÔI TRƯỜNG TÁCH BIỆT 100%)
+--------------------------------------------------------------------------------
+
+   [A] MÁY TÍNH CÁ NHÂN CỦA BẠN (LOCAL — CHỈ DÙNG ĐỂ SỬA CODE & BẢO VỆ DỮ LIỆU GỐC)
+       Trình duyệt của bạn -> http://localhost:5000 (Code .NET 8 + React)
+                                     |
+                                     v
+                           PostgreSQL 16 Local (DB chính: wms_demo_db)
+                           (Tuyệt đối KHÔNG mở ra Internet, an toàn 100%)
+                                     |
+                    (Khi sửa xong, test OK -> chạy lệnh git push)
+                                     v
+   [B] KHO MÃ NGUỒN TRUNG TÂM: GITHUB (stock-management-HD)
+       - Chỉ chứa MÃ NGUỒN SẠCH (code, Dockerfile, SQL khung bảng).
+       - KHÔNG chứa file Excel thật, KHÔNG chứa dữ liệu thật, KHÔNG chứa mật khẩu.
+                                     |
+                  (Render tự động phát hiện có code mới -> tự build Docker)
+                                     v
+   [C] MÔI TRƯỜNG CLOUD 24/7 GỬI KHÁCH TEST (UAT — TẮT PC VẪN CHẠY BÌNH THƯỜNG)
+       Khách hàng (Chrome/Edge/Điện thoại)
+              |  truy cập link cố định: https://stock-management-hd.onrender.com
+              v
+       Render Web Service (chạy Docker chứa cả Giao diện React + API .NET 8)
+              |  kết nối qua mạng SSL (IPv4 Session Pooler)
+              v
+       Supabase PostgreSQL (DB Cloud UAT chứa bản sao 14,434 vật tư)
+       (Khách test/sửa thoải mái, dữ liệu lưu vĩnh viễn, không ảnh hưởng máy bạn)
+
+
+2. TỪ ĐIỂN 14 KHÁI NIỆM BẮT BUỘC PHẢI HIỂU (DÀNH CHO NGƯỜI MỚI)
+--------------------------------------------------------------------------------
+(1) Frontend (FE):
+    - Là phần giao diện mà người dùng nhìn thấy và bấm nút trên trình duyệt
+      (ở dự án này dùng React 18 + TypeScript + Vite + Tailwind CSS).
+    - Tại sao cần: Giúp người dùng thao tác trực quan thay vì gõ lệnh kỹ thuật.
+
+(2) Backend (BE):
+    - Là "bộ não" chạy ngầm trên máy chủ: kiểm tra đăng nhập, phân quyền, đọc/ghi
+      file Excel, tính toán tồn kho, lưu và lấy dữ liệu từ Database (ở dự án này
+      dùng .NET 8 / C#).
+    - Tại sao cần: Bảo mật nghiệp vụ và xử lý dữ liệu nặng (như file Excel 6.88 MB
+      với hơn 12,000 dòng) mà trình duyệt không làm an toàn được.
+
+(3) Database (DB - Cơ sở dữ liệu):
+    - Là "kho lưu trữ" giữ toàn bộ dữ liệu (vật tư, tồn kho, đơn hàng, tài khoản)
+      ngay cả khi tắt phần mềm hay tắt máy tính (dự án này dùng PostgreSQL).
+
+(4) Localhost (ví dụ http://localhost:5000):
+    - Là địa chỉ chạy riêng trong máy tính của bạn. Người khác ngoài Internet
+      KHÔNG vào được. Dùng để bạn lập trình và kiểm tra kỹ trước khi đưa lên mạng.
+
+(5) Git và GitHub:
+    - Git là công cụ lưu lịch sử từng lần sửa code trên máy bạn (mỗi lần lưu gọi
+      là 1 "commit", có thể quay lại bản cũ nếu sửa hỏng).
+    - GitHub là "ổ lưu trữ code trên mây" để lưu bản sao code và làm cầu nối tự
+      động đẩy code sang máy chủ Cloud (Render).
+
+(6) File .gitignore:
+    - Là danh sách "những file CẤM đẩy lên GitHub" (ví dụ: file Excel dữ liệu
+      nhà máy, file backup DB, mật khẩu, thư mục thư viện nặng node_modules/bin/obj).
+    - Tại sao bắt buộc phải có: Tránh lộ bí mật công ty, tránh lộ mật khẩu và
+      giữ kho GitHub nhẹ, sạch.
+
+(7) Docker và Dockerfile:
+    - Hãy hình dung Docker giống như một "thùng container tiêu chuẩn": bên trong
+      đã đóng gói sẵn đúng phiên bản Node.js, .NET 8, code FE, code BE.
+    - Dockerfile là "bản công thức từng dòng" hướng dẫn máy chủ tự đóng thùng
+      container đó.
+    - Tại sao cần: Máy của bạn là Windows, máy chủ Cloud là Linux; có Dockerfile
+      thì ở đâu cũng tự đóng gói và chạy giống hệt nhau, không bị lỗi "máy tôi
+      chạy được mà lên server lại lỗi".
+
+(8) Render (render.com):
+    - Là dịch vụ máy chủ Cloud chuyên chạy Web App / Docker 24/7 và cấp sẵn đường
+      link HTTPS miễn phí (ví dụ https://stock-management-hd.onrender.com).
+    - Tại sao cần: Để khách vào test 24/7 cả buổi tối và cuối tuần dù bạn tắt PC.
+
+(9) Supabase (supabase.com):
+    - Là dịch vụ chuyên lưu trữ Database PostgreSQL chạy 24/7 trên Cloud (có gói
+      miễn phí 500 MB — rất dư cho hàng chục nghìn mã vật tư) kèm giao diện web
+      xem bảng dữ liệu trực quan.
+
+(10) IPv4 và IPv6 (và Session Pooler của Supabase):
+    - Mỗi máy chủ trên Internet có 1 địa chỉ số gọi là IP. Có 2 đời địa chỉ:
+      IPv4 (dạng cũ, phổ biến khắp nơi như 52.77.146.31) và IPv6 (dạng mới rất dài).
+    - Thực tế quan trọng: Render và nhiều mạng Việt Nam hiện dùng IPv4. Trong khi
+      địa chỉ kết nối trực tiếp của Supabase Free (db.xxx.supabase.co) CHỈ CÓ IPv6!
+    - Vì vậy bắt buộc phải dùng địa chỉ "Session Pooler" của Supabase (có IPv4)
+      thì Render và máy Windows mới kết nối được.
+
+(11) Environment Variables (Biến môi trường — ví dụ DATABASE_URL, Jwt__SecretKey):
+    - Là các "ngăn kéo bí mật" được nhập trực tiếp trên trang quản trị Render,
+      KHÔNG viết cứng trong file code.
+    - Tại sao cần: Cùng 1 bộ code trên GitHub, khi chạy trên máy bạn nó đọc DB
+      local, khi chạy trên Render nó đọc DB Supabase mà không phải sửa code và
+      không làm lộ mật khẩu lên GitHub.
+
+(12) Health Check (/api/v1/health):
+    - Là một đường dẫn kiểm tra "sức khỏe" của phần mềm (trả về HEALTHY và DB=True).
+    - Tại sao cần: Render tự gọi đường dẫn này sau khi khởi động; chỉ khi nào báo
+      khỏe 100% thì Render mới chuyển trạng thái sang LIVE và cho khách vào.
+
+(13) Cache-Control: no-cache (cho file index.html):
+    - Trình duyệt (Chrome/Edge) có thói quen lưu tạm trang web cũ (cache) cho nhanh,
+      dẫn đến việc bạn sửa giao diện rồi mà khách mở lên vẫn thấy bản cũ.
+    - Gắn header no-cache vào index.html buộc trình duyệt luôn kiểm tra bản mới
+      nhất -> khách chỉ cần bấm F5 là thấy bản sửa ngay.
+
+(14) CI/CD và UAT:
+    - CI/CD (Tích hợp & Triển khai tự động): Bạn chỉ cần đẩy code lên GitHub
+      (git push), Render tự động nhận biết, tự build lại Docker và tự cập nhật web.
+    - UAT (User Acceptance Testing): Giai đoạn khách hàng / người dùng thực tế
+      vào dùng thử phần mềm để tìm lỗi nghiệp vụ và xác nhận đạt yêu cầu trước
+      khi bàn giao chính thức.
+
+
+3. BÀI HỌC CHỌN HẠ TẦNG: TẠI SAO CHỌN RENDER + SUPABASE MÀ KHÔNG CHUYỂN SANG VERCEL?
+--------------------------------------------------------------------------------
+Sáng nay ta đã phân tích câu hỏi: "Có nên đổi hết sang TypeScript để chạy trên
+Vercel + Supabase không?". Lý do chốt giữ .NET 8 + React trên Render + Supabase:
+  1. Vercel giới hạn kích thước gói tin gửi lên tối đa 4.5 MB, trong khi file
+     "6.THẺ KHO TỔNG" thực tế nặng 6.88 MB -> upload lên Vercel sẽ bị chặn lỗi 413.
+  2. Vercel gói Free giới hạn thời gian xử lý mỗi yêu cầu là 10 giây -> nhập hơn
+     12,000 dòng Excel rất dễ bị ngắt giữa chừng.
+  3. Code .NET 8 + OpenXml hiện tại đã hoàn thiện 100%, qua 174/174 bài test tự
+     động và dễ đóng gói chạy offline trong mạng LAN nhà máy HTMV1/HTMV2 sau này.
+  4. Dùng Render (Docker) + Supabase (PostgreSQL) giữ nguyên 100% sức mạnh .NET 8,
+     không phải viết lại code, không giới hạn 4.5 MB, và lên mạng chỉ trong 20 phút.
+
+>>> BÀI HỌC CHO DỰ ÁN MỚI:
+  - Nếu dự án nhỏ, thuần web đơn giản, không upload file nặng -> có thể cân nhắc
+    Vercel + Supabase ngay từ đầu.
+  - Nếu dự án xử lý file Excel lớn, báo cáo nặng, nghiệp vụ doanh nghiệp hoặc sau
+    này phải chạy nội bộ (on-premise/LAN) -> dùng Docker trên Render/Railway/VPS
+    kết hợp PostgreSQL/Supabase là lựa chọn bền vững nhất.
+
+
+================================================================================
+GIAI ĐOẠN 1: KIỂM TRA DỮ LIỆU & CHẤT LƯỢNG CODE TRƯỚC KHI LÊN MẠNG
+================================================================================
+
+MỤC ĐÍCH: Đảm bảo phần mềm chạy đúng, dữ liệu chuẩn và không mang lỗi từ máy
+cá nhân lên môi trường Cloud.
+
+--- Bước 1: Kiểm tra đối chiếu dữ liệu thực tế (khi nghi ngờ thiếu/lệch mã) ---
+* Bài học thực tế sáng nay với mã "01-BS1-227":
+  - Khi test thử tìm "01-BS1-227", chỉ thấy ở Thẻ Kho H1+H2 mà không thấy ở
+    Spare H1 và Spare H2.
+  - Cách kiểm tra chuẩn (chỉ đọc, chưa vội sửa code):
+    1) Quét trực tiếp bên trong cả 3 file Excel gốc xem mã đó có thực sự nằm
+       trong file nào không.
+    2) Truy vấn trực tiếp từng bảng trong Database (materials, warehouse_h1_stock,
+       material_plant_profiles, hàng đợi trùng, hàng đợi chờ mã).
+  - Kết quả xác minh: File gốc Spare H1.xlsx và Spare H2.xlsx thực sự KHÔNG có
+    mã 01-BS1-227 (và toàn bộ 102 mã 01-BS1-* cùng 4,789 mã khác chỉ có trên
+    Thẻ Kho Tổng). Phần mềm đọc chuẩn 100%, không bị lỗi lọc.
+  -> Nguyên tắc cho dự án mới: Luôn đối chiếu NGƯỢC VỀ FILE GỐC trước khi kết
+     luận phần mềm sai.
+
+--- Bước 2: Đảm bảo code đã sẵn sàng chạy Cloud ---
+Kiểm tra 3 điểm kỹ thuật bắt buộc trong Backend:
+  1) Đọc cổng động từ biến môi trường PORT (vì Render không cố định cổng 5000).
+     (Dự án này đã viết trong Program.cs + CloudDatabaseBootstrap.cs).
+  2) Hỗ trợ đọc biến môi trường DATABASE_URL dạng "postgresql://user:pass@host/db"
+     và tự bật SSL khi kết nối tới máy chủ từ xa.
+  3) Có Header "Cache-Control: no-cache, no-store, must-revalidate" cho index.html
+     và có endpoint /api/v1/health kiểm tra kết nối DB thật.
+
+--- Bước 3: Chạy kiểm thử tự động & build bản Release trên máy local ---
+Mở PowerShell tại thư mục gốc dự án và chạy:
+  dotnet test "01_SOURCE_CODE\backend\WmsDemo.sln" -c Release --verbosity minimal
+
+* Tiêu chuẩn ĐẠT (PASS):
+  - Failed: 0, Passed: 174 (toàn bộ 100% test đều xanh).
+  - Không có lỗi biên dịch (0 Error). Nếu đỏ dù chỉ 1 test -> sửa xong mới đi tiếp.
+
+
+================================================================================
+GIAI ĐOẠN 2: ĐÓNG GÓI PHẦN MỀM BẰNG DOCKER (Dockerfile & .dockerignore)
+================================================================================
+
+NÓ LÀ GÌ & TẠI SAO CẦN:
+  - Dockerfile là kịch bản để Render (hoặc bất kỳ máy chủ Linux/VPS nào) tự động
+    build giao diện React + biên dịch Backend .NET 8 và gộp vào 1 ảnh chạy nhẹ.
+  - .dockerignore giúp bỏ qua các thư mục nặng hoặc bí mật (node_modules, bin,
+    obj, 03_EXCEL_DATA, 06_CHECKPOINTS) để tốc độ build nhanh và an toàn.
+
+--- Bước 1: Tạo file Dockerfile ở thư mục gốc dự án theo 3 tầng (Multi-stage) ---
+  - Tầng 1 (frontend-build - dùng Node 20):
+    Copy package.json -> chạy "npm ci" -> copy code React -> chạy "npm run build"
+    để xuất ra thư mục dist/ gọn nhẹ.
+  - Tầng 2 (backend-build - dùng .NET 8 SDK):
+    Copy các file .csproj -> chạy "dotnet restore" -> copy code C# -> chạy
+    "dotnet publish -c Release -o /app/publish".
+  - Tầng 3 (runtime - dùng ASP.NET 8 Runtime nhẹ):
+    Chỉ lấy kết quả đã biên dịch từ Tầng 2 (/app/publish) + giao diện từ Tầng 1
+    (copy vào /app/wwwroot) + 2 file SQL khởi tạo khung bảng (02_DATABASE/).
+    Chạy lệnh khởi động: dotnet WmsDemo.Api.dll.
+
+--- Bước 2: Tạo file .dockerignore ở thư mục gốc ---
+  - Chặn: .git, **/bin, **/obj, **/node_modules, 03_EXCEL_DATA, 06_CHECKPOINTS,
+    *.log, *.sql.bak, *.zip.
+  - Kiểm tra khớp đường dẫn: Đảm bảo outDir trong vite.config.ts ("dist") khớp
+    chính xác với dòng "COPY --from=frontend-build /src/frontend/dist ./wwwroot"
+    trong Dockerfile.
+
+
+================================================================================
+GIAI ĐOẠN 3: KHÓA BẢO MẬT .gitignore & ĐẨY MÃ NGUỒN SẠCH LÊN GITHUB
+================================================================================
+
+NÓ LÀ GÌ & TẠI SAO CẦN:
+  - GitHub là nơi lưu mã nguồn và tự động cấp code cho Render.
+  - Nếu sơ ý đẩy file Excel nhà máy, file backup SQL hay mật khẩu lên GitHub ->
+    rất nguy hiểm về bảo mật và làm repo nặng hàng trăm MB.
+
+--- Bước 1: Kiểm tra kỹ file .gitignore ---
+Đảm bảo .gitignore:
+  1) CHẶN TUYỆT ĐỐI:
+     - 03_EXCEL_DATA/* và mọi file *.xlsx, *.xls, *.csv
+     - 04_BACKUP/* và mọi file *.sql, *.bak, *.dump (trừ khung bảng mẫu)
+     - .env, *.key, *.pem, *secret*, *password*
+     - node_modules/, bin/, obj/, dist/, *.tsbuildinfo
+  2) CHO PHÉP THEO DÕI (dùng dấu "!" phía trước):
+     - !02_DATABASE/migrations/*.sql (file tạo khung bảng trống, không có dữ liệu)
+     - !02_DATABASE/seed_demo/*.sql (file tạo 6 tài khoản demo)
+     - !01_SOURCE_CODE/backend/WmsDemo.Api/Auth/JwtTokenService.cs
+
+  *** CẠM BẪY THỰC TẾ SÁNG NAY (RẤT DỄ MẮC PHẢI Ở DỰ ÁN MỚI!) ***
+  - Trong .gitignore có quy tắc "*token*" để chặn file chứa token bí mật.
+  - Tuy nhiên tên file code C# là "JwtTokenService.cs" có chữ "Token" -> Git vô
+    tình BỎ QUA file này! Trên máy bạn file vẫn nằm đó nên chạy bình thường,
+    nhưng khi lên GitHub và Render thì bị THIẾU FILE gây lỗi build CS0246!
+  - CÁCH KIỂM TRA BẮT BUỘC TRƯỚC KHI PUSH Ở MỌI DỰ ÁN MỚI:
+    Chạy lệnh này để xem có file code nào bị .gitignore ẩn nhầm không:
+      git status --ignored -s 01_SOURCE_CODE/
+
+--- Bước 2: Quét kiểm tra danh sách file chuẩn bị đẩy ---
+  git status -uall --short
+  - Đọc lướt kiểm tra tuyệt đối KHÔNG có file .xlsx, không có file dump .sql
+    trong 06_CHECKPOINTS/ hay 04_BACKUP/, không có file .env.
+
+--- Bước 3: Đóng gói thành 1 Commit ---
+  git add -A
+  git commit -m "mo ta ngan gon va ro rang noi dung thay doi"
+
+--- Bước 4: Tạo Repo trống trên GitHub & Gắn địa chỉ Remote ---
+  1) Vào https://github.com -> bấm "+" -> New repository -> đặt tên repo
+     (nên chọn Private cho dự án nội bộ/khách hàng) -> KHÔNG tích tạo README
+     để repo trống hoàn toàn -> bấm Create repository.
+  2) Copy link repo (dạng https://github.com/<user>/<ten-repo>.git) rồi chạy:
+     git remote add origin https://github.com/<user>/<ten-repo>.git
+
+--- Bước 5: Đẩy code lên GitHub (Push) & Hậu kiểm ---
+  1) Mở PowerShell trực tiếp trên Windows (chạy trong cửa sổ thật để hiện hộp
+     thoại đăng nhập GitHub lần đầu) và chạy:
+       cd "<DUONG_DAN_THU_MUC_DU_AN>"
+       git push -u origin master
+  2) Lần đầu tiên Windows sẽ hiện hộp thoại "Connect to GitHub" -> bấm
+     "Sign in with your browser" -> bấm Authorize trên trình duyệt.
+     (Windows Credential Manager sẽ nhớ đăng nhập cho tất cả các lần push sau).
+  3) Hậu kiểm chắc chắn đã lên đủ trên GitHub:
+       git ls-remote origin
+       git status -sb
+     * Tiêu chuẩn ĐẠT: Thấy mã commit trên origin khớp 100% với máy local và
+       dòng "## master...origin/master" sạch không còn file thừa.
+
+
+================================================================================
+GIAI ĐOẠN 4: TẠO DATABASE 24/7 TRÊN SUPABASE (VÀ TRÁNH BẪY IPv6)
+================================================================================
+
+NÓ LÀ GÌ & TẠI SAO CẦN:
+  - Supabase cung cấp máy chủ PostgreSQL 24/7 tách biệt hoàn toàn với máy bạn.
+  - Khách thao tác trên web Cloud sẽ ghi vào Supabase; DB chính trên máy bạn
+    không bao giờ bị ảnh hưởng.
+
+--- Bước 1: Tạo Project mới trên Supabase ---
+  1) Đăng nhập https://supabase.com -> bấm "New Project".
+  2) Đặt tên project, tạo Database Password mạnh (lưu lại ngay vào 1 file text
+     riêng NẰM NGOÀI thư mục dự án Git, ví dụ E:\0000. PHẦN MỀM KHO\DB-spb.txt).
+  3) Chọn Region gần Việt Nam nhất (Southeast Asia - Singapore hoặc Northeast
+     Asia - Tokyo) để tốc độ truy vấn nhanh.
+  4) Chờ ~2 phút cho Supabase khởi tạo xong.
+
+--- Bước 2: Lấy ĐÚNG chuỗi kết nối IPv4 (BƯỚC CỰC KỲ QUAN TRỌNG!) ---
+  *** BẪY THỰC TẾ SÁNG NAY ***
+  - Trong Supabase có 2 loại chuỗi kết nối:
+    [SAI cho Render] Direct connection:
+      postgresql://postgres:<PASS>@db.<ref>.supabase.co:5432/postgres
+      -> CHỈ CÓ IPv6! Render và nhiều máy Windows IPv4 KHÔNG kết nối được!
+    [ĐÚNG cho Render & Windows] Session Pooler (IPv4 compatible):
+      postgresql://postgres.<ref>:<PASS>@aws-0-<region>.pooler.supabase.com:5432/postgres?sslmode=require
+      (Ví dụ dự án này: aws-0-ap-northeast-1.pooler.supabase.com:5432,
+       user: postgres.rxezrjjxobvqjyjshsyj).
+  - Cách lấy trên giao diện Supabase: Bấm nút "Connect" ở thanh trên cùng ->
+    chọn tab "Session pooler" (cổng 5432) -> copy đúng chuỗi URI đó.
+
+--- Bước 3: Kiểm tra kết nối thử từ máy Windows trước khi làm tiếp ---
+  Mở PowerShell, dùng psql.exe kiểm tra:
+    $env:PGPASSWORD = '<MAT_KHAU_SUPABASE>'
+    psql.exe -h aws-0-<region>.pooler.supabase.com -p 5432 -U postgres.<ref> -d postgres -c "SELECT version();"
+  * Tiêu chuẩn ĐẠT: Trả về dòng "PostgreSQL 17.x ..." không báo lỗi.
+
+
+================================================================================
+GIAI ĐOẠN 5: NẠP DỮ LIỆU TỪ MÁY LOCAL LÊN SUPABASE AN TOÀN (KHÔNG QUA GITHUB)
+================================================================================
+
+TẠI SAO PHẢI LÀM RIÊNG BƯỚC NÀY:
+  - Dữ liệu nhà máy (14,434 vật tư) không được đưa lên GitHub. Do đó ta sẽ chụp
+    1 bản sao "chỉ đọc" từ DB local rồi bơm trực tiếp từ máy bạn lên Supabase
+    qua đường truyền mã hóa SSL.
+
+*** 3 LƯU Ý SỐNG CÒN KHI NẠP LÊN SUPABASE ***
+  1) KHÔNG chạy lệnh "DROP SCHEMA public CASCADE;" trên Supabase vì có thể làm
+     hỏng quyền mặc định do Supabase quản lý.
+  2) Lọc bỏ các dòng "COMMENT ON EXTENSION ..." trong file dump vì user postgres
+     thường trên Supabase không phải superuser của extension hệ thống.
+  3) Luôn cài sẵn extension tìm kiếm (pg_trgm) trước khi nạp file dump.
+
+--- Bước 1: Chụp bản sao sạch (chỉ đọc) từ DB chính trên máy local ---
+  $env:PGPASSWORD = '<MAT_KHAU_LOCAL>'
+  pg_dump.exe -h 127.0.0.1 -p 5432 -U postgres -d wms_demo_db --no-owner --no-acl -f snapshot.sql
+
+  * Giải thích cờ:
+    --no-owner : Không ép tên chủ sở hữu bảng kiểu máy local (tránh lỗi quyền).
+    --no-acl   : Không copy phân quyền riêng của máy local lên Cloud.
+
+--- Bước 2: Lọc bỏ dòng "COMMENT ON EXTENSION" trong file snapshot.sql ---
+  (Trong PowerShell đọc từng dòng, bỏ các dòng bắt đầu bằng "COMMENT ON EXTENSION"
+   và lưu ra file snapshot_clean.sql mã hóa UTF-8).
+
+--- Bước 3: Cài pg_trgm và nạp file snapshot_clean.sql lên Supabase qua SSL ---
+  $env:PGPASSWORD = '<MAT_KHAU_SUPABASE>'
+  $env:PGSSLMODE  = 'require'
+  psql.exe -h aws-0-<region>.pooler.supabase.com -p 5432 -U postgres.<ref> -d postgres -v ON_ERROR_STOP=1 -c "CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA public;"
+  psql.exe -h aws-0-<region>.pooler.supabase.com -p 5432 -U postgres.<ref> -d postgres -v ON_ERROR_STOP=1 -f snapshot_clean.sql
+
+  * Giải thích cờ "-v ON_ERROR_STOP=1": Nếu có bất kỳ câu SQL nào bị lỗi sẽ dừng
+    ngay lập tức để ta biết và sửa, không nạp thiếu dữ liệu âm thầm.
+
+--- Bước 4: Đối soát số lượng từng bảng trên Supabase & Xóa file dump tạm ---
+  Chạy câu lệnh đếm số dòng các bảng chính (materials, warehouse_h1_stock,
+  warehouse_h2_stock, material_plant_profiles, workshops, users, view PO...).
+  * Tiêu chuẩn ĐẠT: Số dòng trên Supabase KHỚP 100% với DB chính trên máy bạn
+    (ở dự án này: 14,434 vật tư, 9,844 hồ sơ Spare, 6 xưởng, 6 tài khoản, 2,581
+    dòng PO dưới Min). Sau đó xóa ngay 2 file snapshot.sql tạm để giữ máy sạch.
+
+
+================================================================================
+GIAI ĐOẠN 6: DEPLOY WEB APP CHẠY 24/7 LÊN RENDER & XỬ LÝ LỖI THỰC TẾ
+================================================================================
+
+NÓ LÀ GÌ & TẠI SAO CẦN:
+  - Render đọc thẳng repo GitHub của bạn, chạy Dockerfile để dựng Web App và
+    cấp đường link HTTPS chạy 24/7.
+
+--- Bước 1: Tạo Web Service trên Render ---
+  1) Vào https://dashboard.render.com -> đăng nhập bằng tài khoản GitHub.
+  2) Bấm "New +" -> "Web Service" -> chọn repo GitHub (stock-management-HD).
+  3) Cấu hình cơ bản:
+     - Branch      : master (hoặc main tùy repo)
+     - Runtime     : Docker (Render tự nhận ./Dockerfile)
+     - Instance    : Free ($0 để thử nghiệm) hoặc Starter ($7/tháng nếu muốn chạy
+                     24/7 không bị ngủ sau 15 phút).
+
+--- Bước 2: Khai báo đủ 6 Biến môi trường (Environment Variables) ---
+Vào mục Environment của Service trên Render và thêm đúng 6 cặp Key / Value:
+  1) ASPNETCORE_ENVIRONMENT = Production
+     (Bật chế độ chạy thật, tắt thông báo lỗi kỹ thuật nhạy cảm).
+  2) TZ = Asia/Ho_Chi_Minh
+     (Đảm bảo ngày giờ trên phiếu xuất Excel, đơn hàng, log theo đúng giờ VN).
+  3) WMS_AUTO_INIT_DB = true
+     (Nếu DB mới trống hoàn toàn thì app tự tạo bảng; nếu đã nạp dữ liệu sẵn như
+      Giai đoạn 5 thì app tự phát hiện bảng materials đã có và bỏ qua an toàn).
+  4) WMS_AUTO_SEED_DEMO = true
+     (Tự tạo 6 tài khoản demo nếu DB trống).
+  5) Jwt__SecretKey = <CHUOI_NGAU_NHIEN_64_KY_TU_KHAC_BAN_LOCAL>
+     (Khóa ký phiên đăng nhập riêng cho Cloud, tuyệt đối không dùng chung local).
+  6) DATABASE_URL = postgresql://postgres.<ref>:<PASS>@aws-0-<region>.pooler.supabase.com:5432/postgres?sslmode=require
+     (Bắt buộc dùng chuỗi Session Pooler IPv4 ở Giai đoạn 4!).
+
+--- Bước 3: Cấu hình Health Check Path ---
+  Vào mục Settings -> Health Check Path -> nhập:
+    /api/v1/health
+  * Tại sao cần: Đảm bảo Render chỉ bật trạng thái LIVE khi app thực sự khởi động
+    xong và kết nối thông suốt với Supabase.
+
+--- Bước 4: Bấm Deploy & Cách theo dõi / gỡ lỗi khi build thất bại ---
+  - Bấm "Save, rebuild, and deploy". Lần đầu mất ~3-5 phút.
+  - Có 2 cách theo dõi lỗi nếu thấy trạng thái "Build failed" hoặc "Deploy failed":
+    + Cách A (Trên web): Mở tab "Logs" trên Render Dashboard đọc dòng chữ đỏ.
+    + Cách B (Tự động qua Render API — KHÔNG cần SSH):
+      Tạo 1 Render API Key tại https://dashboard.render.com/u/settings#api-keys
+      để công cụ/AI đọc trực tiếp log build, kiểm tra cấu hình và theo dõi trạng
+      thái tới khi chuyển sang "live".
+  - Bài học thực tế sáng nay: Qua Render API đọc được lỗi CS0246 thiếu file
+    JwtTokenService.cs -> mở ngoại lệ trong .gitignore -> commit & push -> Render
+    tự động chạy lại và chuyển sang "live" sau ~2 phút!
+
+
+================================================================================
+GIAI ĐOẠN 7: KIỂM CHỨNG END-TO-END 5 BƯỚC TRƯỚC KHI GỬI LINK CHO KHÁCH (UAT)
+================================================================================
+
+NGUYÊN TẮC VÀNG: Không bao giờ gửi link cho khách ngay khi vừa thấy chữ "Live"
+mà chưa tự kiểm chứng 5 mục sau:
+
+--- Bước 1: Kiểm tra sức khỏe API & Kết nối Database ---
+  Mở đường dẫn: https://<ten-app>.onrender.com/api/v1/health
+  * Đạt khi thấy: "status": "HEALTHY" và database "connected": true.
+
+--- Bước 2: Kiểm tra tải giao diện & Header chống cache ---
+  Mở trang chủ: https://<ten-app>.onrender.com/
+  * Đạt khi: Trả về HTTP 200, giao diện hiển thị đủ font/màu sắc, header có
+    "Cache-Control: no-cache, no-store, must-revalidate".
+
+--- Bước 3: Kiểm tra Đăng nhập & Số liệu Dashboard ---
+  Đăng nhập tài khoản Admin (admin_demo) và kiểm tra:
+  * Đạt khi: Hiện đúng 14,434 vật tư, 6 phân xưởng, tồn kho H1 = 83,191.394,
+    tồn kho H2 = 47,619.27 (khớp 100% với bản chuẩn trên máy local).
+
+--- Bước 4: Kiểm tra 3 nghiệp vụ nặng nhất ---
+  1) Tìm kiếm mã vật tư (kiểm tra tốc độ pg_trgm).
+  2) Vào Tab "Vật tư dưới Min" kiểm tra danh sách & thử bấm Xuất file Excel
+     Phiếu yêu cầu mua hàng (ME/QT.02-BM.18) xem tải file về mở được không.
+  3) Kiểm tra phân quyền chéo bằng tài khoản Manager/Staff/Engineer.
+
+--- Bước 5: Gửi tin nhắn bàn giao UAT chuẩn cho người test ---
+  Luôn gửi đủ 4 thông tin trong 1 tin nhắn gọn gàng:
+  1) Đường link HTTPS cố định (khẳng định không cần cài thêm phần mềm).
+  2) Danh sách tài khoản test phân theo vai trò.
+  3) Lưu ý kỹ thuật thực tế: nếu dùng gói Render Free, sau 15 phút không có người
+     dùng máy chủ sẽ ngủ, lần mở đầu đợi ~30-50 giây để thức dậy (bình thường,
+     không mất dữ liệu).
+  4) Hướng dẫn cách báo lỗi: chụp ảnh màn hình + ghi rõ thao tác đang làm để đội
+     phát triển tái hiện và sửa nhanh nhất.
+
+
+================================================================================
+GIAI ĐOẠN 8: DỌN SẠCH HẠ TẦNG TẠM CŨ & CHỐT MÔ HÌNH 2 MÔI TRƯỜNG CHUẨN
+================================================================================
+
+TẠI SAO PHẢI LÀM BƯỚC NÀY:
+  - Khi đã có môi trường Cloud 24/7 ổn định, việc để song song các đường hầm
+    chia sẻ tạm trên máy cá nhân (như Tailscale Funnel, cổng 5001, tự khởi động
+    Windows) sẽ gây tốn RAM/CPU, dễ gửi nhầm link cho khách và làm bẩn mã nguồn.
+
+--- Các bước dọn sạch thực tế đã làm (áp dụng tương tự cho mọi dự án) ---
+  Bước 1: Tắt các dịch vụ chia sẻ mạng tạm (tắt Funnel, ngắt kết nối) và dừng
+          tiến trình Sandbox cục bộ (cổng 5001).
+  Bước 2: Xóa phím tắt tự khởi động trong thư mục Windows Startup và các file
+          script/log tạm trong %LOCALAPPDATA% và %TEMP%.
+  Bước 3: Xóa toàn bộ script chia sẻ tạm không còn dùng khỏi thư mục dự án
+          (04_DEPLOY_CLOUD/) để repo chỉ giữ đúng các file vận hành chính thức.
+  Bước 4: Cập nhật đồng bộ tài liệu trạng thái dự án (PROJECT_STATE.md) và báo
+          cáo chuẩn, rồi commit & push lên GitHub để đồng nhất 100%.
+  Bước 5: Kiểm chứng lại chỉ còn đúng 2 môi trường khỏe mạnh:
+          - Cloud 24/7 UAT : https://stock-management-hd.onrender.com (HEALTHY)
+          - Local Main     : http://localhost:5000 (HEALTHY, DB wms_demo_db)
+
+
+================================================================================
+GIAI ĐOẠN 9: QUY TRÌNH SỬA LỖI / BỔ SUNG TÍNH NĂNG KHI KHÁCH ĐANG UAT (CI/CD)
+================================================================================
+
+Từ nay trở đi, mỗi khi khách test báo lỗi hoặc yêu cầu thêm tính năng, bạn luôn
+đi theo ĐÚNG VÒNG LẶP 5 BƯỚC NÀY (đảm bảo KHÔNG BAO GIỜ làm hỏng bản khách đang
+test và KHÔNG làm mất dữ liệu khách đã nhập trên Cloud):
+
+--- Bước 1: Ghi nhận yêu cầu & Tái hiện trên máy Local ---
+  - Mở http://localhost:5000 trên máy của bạn và thử làm lại đúng thao tác khách
+    vừa báo lỗi để hiểu rõ nguyên nhân gốc.
+
+--- Bước 2: Sửa code & Bổ sung bài test tự động ---
+  - Sửa Backend (.NET 8) / Frontend (React) / hoặc viết thêm file SQL migration
+    (lưu ý: nếu thêm cột/bảng mới phải viết câu lệnh ALTER TABLE / CREATE TABLE
+    IF NOT EXISTS an toàn, tuyệt đối không DROP bảng đang có dữ liệu của khách!).
+  - Nếu có sửa giao diện: chạy build lại Frontend vào wwwroot.
+  - Chạy lại toàn bộ kiểm thử tự động:
+      dotnet test "01_SOURCE_CODE\backend\WmsDemo.sln" -c Release
+
+--- Bước 3: Kiểm tra thực tế trên http://localhost:5000 ---
+  - Khởi động lại server local và tự bấm kiểm tra tận mắt đúng tính năng vừa sửa.
+
+--- Bước 4: Đẩy bản sửa lên GitHub -> Render tự cập nhật 24/7 ---
+  - Nếu có thay đổi cấu trúc bảng (SQL migration mới): chạy câu lệnh migration
+    an toàn đó lên Supabase trước (bảo toàn 100% dữ liệu cũ).
+  - Sau đó chạy đúng 3 lệnh:
+      git add -A
+      git commit -m "fix(...): mo ta ro loi da sua"
+      git push origin master
+  - Render tự động phát hiện commit mới -> tự build Docker & cập nhật trong
+    ~2 phút -> giữ nguyên 100% dữ liệu trên Supabase.
+
+--- Bước 5: Xác nhận LIVE & Báo khách bấm F5 ---
+  - Kiểm tra https://<ten-app>.onrender.com/api/v1/health trả về HEALTHY.
+  - Báo khách: "Đã cập nhật bản sửa lỗi X, anh/chị bấm F5 trên trình duyệt để
+    kiểm tra lại nhé!" (nhờ Cache-Control: no-cache, khách không cần xóa cache).
+
+
+================================================================================
+GIAI ĐOẠN 10: NGHIỆM THU, VỆ SINH BẢO MẬT & BÀN GIAO CHÍNH THỨC CHO KHÁCH (P6)
+================================================================================
+
+CHUỖI 5 BƯỚC BẮT BUỘC TRƯỚC KHI BÀN GIAO CHÍNH THỨC:
+  [1] Web Demo -> [2] Khách kiểm thử UAT -> [3] Khách ký/xác nhận nghiệm thu
+  -> [4] Chủ dự án ra lệnh triển khai -> [5] Đóng gói & Cài đặt chính thức (P6).
+
+--- Bước 1: Đóng băng tính năng & Chạy kiểm thử tổng thể (QC toàn diện) ---
+  - Kiểm tra đủ 7 nhóm: kỹ thuật, giao diện UI/UX, nghiệp vụ thực tế, phân quyền
+    4 vai trò, toàn vẹn dữ liệu, hiệu năng và UAT.
+  - Lập biên bản nghiệm thu ghi rõ phiên bản/commit bàn giao.
+
+--- Bước 2: Chuyển sang hạ tầng chạy thật (Production) ---
+  Tùy theo yêu cầu của khách chọn 1 trong 2 mô hình triển khai cuối:
+  - Mô hình A (Chạy Cloud 24/7 chính thức):
+    + Nâng gói Render lên Starter/Standard (không ngủ, có auto-scaling) + gắn
+      tên miền riêng của công ty (ví dụ wms.congty.vn).
+    + Nâng gói Supabase Pro (bật tự động sao lưu hàng ngày Daily Backups).
+  - Mô hình B (Cài đặt nội bộ nhà máy LAN / On-Premise — theo kiến trúc gốc
+    HTMV1 & HTMV2 của dự án này):
+    + Đóng gói .NET 8 thành Windows Service hoặc chạy Docker Compose trên máy
+      chủ nội bộ (không phụ thuộc Internet, không mất phí thuê Cloud hàng tháng).
+    + Cấu hình lịch tự động sao lưu PostgreSQL hàng ngày (dùng script mẫu
+      04_DEPLOY_CLOUD/backup_main_db.ps1).
+
+--- Bước 3: Checklist Bảo mật BẮT BUỘC trước ngày bàn giao ---
+  [ ] Đổi toàn bộ mật khẩu tài khoản mẫu (admin_demo, manager_h1...) sang mật
+      khẩu mạnh riêng của từng nhân sự thực tế.
+  [ ] Tạo mới Jwt__SecretKey (khác hoàn toàn bản UAT và bản Local).
+  [ ] Không mở cổng Database (5432) ra Internet công cộng (nếu chạy VPS/LAN).
+  [ ] Xóa các file tạm chứa thông tin nhạy cảm trên máy cá nhân (ví dụ file
+      E:\0000. PHẦN MỀM KHO\RENDER_ENV_VARS.txt sau khi xong việc).
+  [ ] Thu hồi (Delete) các API Key tạm thời trên Render nếu không còn dùng tự
+      động hóa nữa.
+  [ ] Nếu đã kết thúc giai đoạn test trên bản Cloud UAT và chuyển về LAN nhà
+      máy: bấm Suspend hoặc Delete dịch vụ Sandbox trên Render & Supabase để
+      không tồn đọng dữ liệu thử nghiệm trên mạng.
+
+--- Bước 4: Bộ hồ sơ bàn giao cho khách hàng ---
+  1) Đường link truy cập chính thức (hoặc địa chỉ máy chủ nội bộ) + Tài khoản
+     quản trị cấp cao (gửi qua kênh bảo mật, yêu cầu đổi mật khẩu lần đầu).
+  2) Tài liệu Hướng dẫn sử dụng theo từng vai trò (Admin, Quản lý, Nhân viên,
+     Kỹ sư).
+  3) Tài liệu Hướng dẫn vận hành kỹ thuật & Sao lưu/Khôi phục dữ liệu (Backup &
+     Restore).
+  4) Mã nguồn sạch trên GitHub (không chứa file dữ liệu nhạy cảm) kèm thẻ đánh
+     dấu phiên bản (Git Tag, ví dụ v1.0.0).
+
+
+================================================================================
+PHỤ LỤC: CHECKLIST 1 TRANG — IN RA ÁP DỤNG CHO MỌI DỰ ÁN MỚI
+================================================================================
+  [ ] 1. Chốt stack phù hợp (cần xử lý file lớn / chạy LAN -> ưu tiên Docker +
+         PostgreSQL; web nhỏ thuần JS -> cân nhắc Vercel).
+  [ ] 2. Viết sẵn /api/v1/health, đọc PORT động, đọc DATABASE_URL + SSL, gắn
+         Cache-Control: no-cache cho index.html.
+  [ ] 3. Chạy Unit Test & build Release PASS 100% ở máy local.
+  [ ] 4. Tạo Dockerfile (multi-stage) + .dockerignore.
+  [ ] 5. Kiểm tra kỹ .gitignore (chặn dữ liệu thật & mật khẩu; kiểm tra bằng
+         "git status --ignored" để không ẩn nhầm file code như *token*).
+  [ ] 6. Commit sạch & Push lên GitHub Private repo; xác nhận "git ls-remote".
+  [ ] 7. Tạo Database trên Supabase -> lấy ĐÚNG chuỗi "Session Pooler (IPv4)".
+  [ ] 8. Nạp dữ liệu bằng pg_dump (--no-owner --no-acl) + psql (SSL, bật sẵn
+         pg_trgm, không DROP SCHEMA public) -> đối soát đủ 100% số dòng -> xóa
+         file dump tạm.
+  [ ] 9. Tạo Web Service trên Render nối GitHub -> nhập đủ Environment Variables
+         (JWT mới + DATABASE_URL Pooler) -> đặt Health Check /api/v1/health.
+  [ ] 10. Theo dõi build đến "LIVE" -> kiểm chứng 5 bước (Health, HTML no-cache,
+          Login, Dữ liệu, Xuất/Nhập file) -> gửi tin nhắn UAT cho khách.
+  [ ] 11. Dọn sạch các công cụ chia sẻ tạm trên máy cá nhân, giữ đúng 2 môi
+          trường chuẩn (Local Dev + Cloud UAT).
+  [ ] 12. Sửa lỗi theo vòng lặp: Local sửa -> Test -> git push -> Render tự
+          deploy -> Khách bấm F5.
+  [ ] 13. Nghiệm thu -> Đổi toàn bộ mật khẩu & Secret -> Bật sao lưu định kỳ ->
+          Bàn giao hồ sơ & xóa các file/key tạm thời.
+
+================================================================================
+                                HẾT CẨM NANG A-Z
+================================================================================

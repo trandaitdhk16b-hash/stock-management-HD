@@ -69,7 +69,7 @@ public sealed class PendingCodesController(PendingCodeRepository repo) : Control
         try
         {
             PendingCodeMaterialDto? updated = await repo.AssignPendingCodeAsync(
-                pendingId, normalizedCode, req.Note, caller.UserId, caller.Username, caller.FullName, ct);
+                pendingId, normalizedCode, req.Note, caller.UserId, caller.Username, caller.FullName, ct, req.OverrideData);
 
             return updated is null
                 ? NotFound(new ApiErrorResponse(ErrorCodes.ErrNotFound, $"Không tìm thấy dòng chờ gắn mã #{pendingId}."))

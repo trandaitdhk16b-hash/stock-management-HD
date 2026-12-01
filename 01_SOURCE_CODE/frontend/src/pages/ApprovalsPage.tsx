@@ -1,19 +1,36 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowRight,
   Ban,
+  CheckCircle2,
   CopyCheck,
   Database,
+  ExternalLink,
   GitMerge,
   History,
+  Layers,
   Lock,
   RefreshCw,
   Search,
   Tag,
 } from 'lucide-react';
 import { wmsApi } from '../api/wmsApi';
+import {
+  AUDIT_ACTION_FILTER_OPTIONS,
+  AuditDiffCell,
+  AuditReadOnlyBanner,
+  getAuditActionBadge,
+  getAuditTableLabel,
+} from '../components/approvals/AuditDiffViewer';
+import {
+  MaterialOverrideFields,
+  draftToOverridePayload,
+  parseWorkshopList,
+  validateMaterialDraft,
+  type MaterialFormDraft,
+} from '../components/approvals/MaterialOverrideFields';
 import { Badge, type BadgeVariant } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { CodeCell } from '../components/ui/CodeCell';
@@ -27,6 +44,7 @@ import type {
   DuplicateMaterialQueueDto,
   ExistingMaterialSnapshot,
   PendingCodeMaterialDto,
+  ResolveDuplicateBulkPayload,
   ResolveDuplicateGroupPayload,
 } from '../types/wms';
 import { formatDateTime, formatQty } from '../utils/format';
@@ -45,6 +63,10 @@ interface ParsedPayload {
   max_qty: number | string | null;
   tong_thiet_bi_su_dung: string | null;
   vi_tri: string | null;
+  nguoi_dat: string | null;
+  muc_dich: string | null;
+  xuong_su_dung: string | null;
+  ghi_chu: string | null;
 }
 
 interface DuplicateGroup {
@@ -55,6 +77,9 @@ interface DuplicateGroup {
   hasConflictWithDb: boolean;
   existingMaterial: ExistingMaterialSnapshot | null;
   batchIds: number[];
+  batchFiles: string[];
+  groupTotalCount: number;
+  groupPendingCount: number;
 }
 
 function isAbortError(err: unknown): boolean {
@@ -79,6 +104,17 @@ function pickNumeric(obj: Record<string, unknown>, keys: string[]): number | str
   return null;
 }
 
+function toFiniteNumber(val: number | string | null | undefined): number | null {
+  if (val === null || val === undefined || val === '') return null;
+  const n = Number(val);
+  return Number.isFinite(n) ? n : null;
+}
+
+function toNumStr(val: number | string | null | undefined): string {
+  const n = toFiniteNumber(val);
+  return n === null ? '' : String(Number(n.toFixed(4)));
+}
+
 function parseRawPayload(raw: string | Record<string, unknown> | null | undefined): ParsedPayload {
   let obj: Record<string, unknown> = {};
   if (raw && typeof raw === 'object') {
@@ -93,6 +129,20 @@ function parseRawPayload(raw: string | Record<string, unknown> | null | undefine
       obj = {};
     }
   }
+
+  // Extract workshop summary from nested workshop_usages if xuong_su_dung string is missing
+  let wsString = pickString(obj, ['xuong_su_dung', 'XuongSuDung']);
+  if (!wsString && obj.workshop_usages && typeof obj.workshop_usages === 'object') {
+    const wsEntries = Object.entries(obj.workshop_usages as Record<string, unknown>)
+      .filter(([, v]) => {
+        if (!v || typeof v !== 'object') return false;
+        const r = v as Record<string, unknown>;
+        return Number(r.thiet_bi_su_dung_qty ?? 0) > 0 || Number(r.sl_thuc_te_qty ?? 0) > 0;
+      })
+      .map(([k]) => k.toUpperCase());
+    if (wsEntries.length > 0) wsString = wsEntries.join(', ');
+  }
+
   return {
     ten_vat_tu: pickString(obj, ['ten_vat_tu', 'TenVatTu', 'item_name', 'name']),
     dac_diem_ky_thuat: pickString(obj, ['dac_diem_ky_thuat', 'DacDiemKyThuat', 'spec']),
@@ -104,6 +154,123 @@ function parseRawPayload(raw: string | Record<string, unknown> | null | undefine
     max_qty: pickNumeric(obj, ['max_qty', 'MaxQty', 'max']),
     tong_thiet_bi_su_dung: pickString(obj, ['tong_thiet_bi_su_dung', 'TongThietBiSuDung']),
     vi_tri: pickString(obj, ['vi_tri', 'h1_vi_tri', 'h2_vi_tri']),
+    nguoi_dat: pickString(obj, ['spare_nguoi_dat', 'nguoi_dat', 'h1_nguoi_dat', 'h2_nguoi_dat', 'nguoi_yeu_cau']),
+    muc_dich: pickString(obj, ['spare_muc_dich', 'muc_dich', 'h1_muc_dich', 'h2_muc_dich', 'muc_dich_su_dung']),
+    xuong_su_dung: wsString,
+    ghi_chu: pickString(obj, ['ghi_chu', 'GhiChu', 'note']),
+  };
+}
+
+function inferPlantFromBatchMeta(
+  sourceType?: string | null,
+  fileName?: string | null,
+  existing?: ExistingMaterialSnapshot | null,
+): 'H1' | 'H2' | 'BOTH' {
+  let hasH1 = Boolean(existing?.has_h1_profile);
+  let hasH2 = Boolean(existing?.has_h2_profile);
+
+  const st = (sourceType ?? '').toUpperCase();
+  const fn = (fileName ?? '').toUpperCase();
+  if (st === 'SPARE_H1') hasH1 = true;
+  else if (st === 'SPARE_H2') hasH2 = true;
+  else {
+    const fnH1 = fn.includes('H1') || fn.includes('HTMV1');
+    const fnH2 = fn.includes('H2') || fn.includes('HTMV2');
+    if (fnH1) hasH1 = true;
+    if (fnH2) hasH2 = true;
+  }
+
+  if (hasH1 && hasH2) return 'BOTH';
+  if (hasH2) return 'H2';
+  return 'H1';
+}
+
+function buildMergeDraft(
+  group: DuplicateGroup,
+  selectedIds: number[],
+  preferredId: number | null,
+  action: ResolutionAction,
+): MaterialFormDraft {
+  const chosenRows = group.pendingRows.filter((r) => selectedIds.includes(r.queue_id));
+  const preferredRow =
+    chosenRows.find((r) => r.queue_id === preferredId) ?? chosenRows[0] ?? group.rows[0];
+  const p = parseRawPayload(preferredRow?.raw_payload_json);
+  const ex = group.existingMaterial;
+
+  let h1Val: number | null = toFiniteNumber(p.ton_kho_h1) ?? toFiniteNumber(ex?.ton_kho_h1);
+  let h2Val: number | null = toFiniteNumber(p.ton_kho_h2) ?? toFiniteNumber(ex?.ton_kho_h2);
+
+  if (action === 'MERGE_SUM') {
+    let sumH1 = ex?.ton_kho_h1 != null ? Number(ex.ton_kho_h1) : 0;
+    let sumH2 = ex?.ton_kho_h2 != null ? Number(ex.ton_kho_h2) : 0;
+    let anyH1 = ex?.ton_kho_h1 != null;
+    let anyH2 = ex?.ton_kho_h2 != null;
+    for (const r of chosenRows) {
+      const rp = parseRawPayload(r.raw_payload_json);
+      const r1 = toFiniteNumber(rp.ton_kho_h1);
+      const r2 = toFiniteNumber(rp.ton_kho_h2);
+      if (r1 !== null) {
+        sumH1 += Math.max(0, r1);
+        anyH1 = true;
+      }
+      if (r2 !== null) {
+        sumH2 += Math.max(0, r2);
+        anyH2 = true;
+      }
+    }
+    h1Val = anyH1 ? sumH1 : null;
+    h2Val = anyH2 ? sumH2 : null;
+  }
+
+  const wsMerged = new Set<string>([
+    ...parseWorkshopList(ex?.danh_sach_xuong),
+    ...chosenRows.flatMap((r) => parseWorkshopList(parseRawPayload(r.raw_payload_json).xuong_su_dung)),
+  ]);
+
+  const targetPlant = inferPlantFromBatchMeta(
+    preferredRow?.batch_source_type,
+    preferredRow?.batch_file_name,
+    ex,
+  );
+
+  return {
+    ten_vat_tu: p.ten_vat_tu || ex?.ten_vat_tu || '',
+    don_vi: p.don_vi || ex?.don_vi || 'Chiếc',
+    nha_san_xuat: p.nha_san_xuat || ex?.nha_san_xuat || '',
+    dac_diem_ky_thuat: p.dac_diem_ky_thuat || ex?.dac_diem_ky_thuat || '',
+    tong_thiet_bi_su_dung: p.tong_thiet_bi_su_dung || '',
+    target_plant: targetPlant,
+    ton_kho_h1: toNumStr(h1Val),
+    ton_kho_h2: toNumStr(h2Val),
+    min_qty: toNumStr(toFiniteNumber(p.min_qty) ?? toFiniteNumber(ex?.min_qty)),
+    max_qty: toNumStr(toFiniteNumber(p.max_qty) ?? toFiniteNumber(ex?.max_qty)),
+    vi_tri: p.vi_tri || ex?.h1_vi_tri || ex?.h2_vi_tri || '',
+    nguoi_dat: p.nguoi_dat || ex?.h1_nguoi_dat || ex?.h2_nguoi_dat || '',
+    muc_dich: p.muc_dich || ex?.h1_muc_dich || ex?.h2_muc_dich || '',
+    workshops: Array.from(wsMerged),
+    ghi_chu: p.ghi_chu || '',
+  };
+}
+
+function buildAssignDraft(row: PendingCodeMaterialDto): MaterialFormDraft {
+  const p = parseRawPayload(row.raw_payload_json);
+  const targetPlant = inferPlantFromBatchMeta(row.batch_source_type, row.batch_file_name, null);
+  return {
+    ten_vat_tu: p.ten_vat_tu || '',
+    don_vi: p.don_vi || 'Chiếc',
+    nha_san_xuat: p.nha_san_xuat || '',
+    dac_diem_ky_thuat: p.dac_diem_ky_thuat || '',
+    tong_thiet_bi_su_dung: p.tong_thiet_bi_su_dung || '',
+    target_plant: targetPlant,
+    ton_kho_h1: toNumStr(p.ton_kho_h1),
+    ton_kho_h2: toNumStr(p.ton_kho_h2),
+    min_qty: toNumStr(p.min_qty),
+    max_qty: toNumStr(p.max_qty),
+    vi_tri: p.vi_tri || '',
+    nguoi_dat: p.nguoi_dat || '',
+    muc_dich: p.muc_dich || '',
+    workshops: parseWorkshopList(p.xuong_su_dung),
+    ghi_chu: p.ghi_chu || '',
   };
 }
 
@@ -130,28 +297,28 @@ const RESOLUTION_ACTIONS: {
     value: 'MERGE_SUM',
     title: 'Gộp & Cộng dồn tồn kho',
     description:
-      'Gộp tất cả dòng chọn vào mã chuẩn, tự động cộng dồn tồn kho H1/H2 và số lượng phân bổ xưởng.',
+      'Gộp các dòng tích chọn vào mã chuẩn (khóa ô mã), tự tính cộng dồn tồn H1/H2 và đẩy đầy đủ vào bộ nhớ.',
     accent: 'border-[#10B981]/50 bg-[#10B981]/10',
   },
   {
     value: 'MERGE_OVERWRITE',
     title: 'Gộp & Ghi đè theo dòng chọn',
     description:
-      'Chọn 1 dòng chuẩn để ghi đè thông tin định danh và tồn kho vào hệ thống; các dòng còn lại đánh dấu đã xử lý.',
+      'Lấy dòng ưu tiên (kèm thông số bạn duyệt) ghi đè chuẩn vào bộ nhớ và hồ sơ Spare H1/H2.',
     accent: 'border-[#3B82F6]/50 bg-[#3B82F6]/10',
   },
   {
     value: 'ASSIGN_NEW_CODE',
     title: 'Tách & Cấp mã mới',
     description:
-      'Tách dòng đã chọn thành mã vật tư mới và đẩy độc lập vào danh mục vật tư.',
+      'Tách dòng đã tích thành 1 mã vật tư hoàn toàn mới và đẩy độc lập vào Danh mục vật tư.',
     accent: 'border-[#A855F7]/50 bg-[#A855F7]/10',
   },
   {
     value: 'IGNORE',
-    title: 'Bỏ qua dòng này',
+    title: 'Bỏ qua dòng đã tích',
     description:
-      'Đánh dấu đã bỏ qua, không thay đổi dữ liệu trong danh mục vật tư hay tồn kho hiện có.',
+      'Đánh dấu bỏ qua các dòng đang tích, không thay đổi dữ liệu hiện có trong kho.',
     accent: 'border-[#EF4444]/50 bg-[#EF4444]/10',
   },
 ];
@@ -184,7 +351,26 @@ function dupStatusLabel(status: string): string {
   }
 }
 
+const EMPTY_DRAFT: MaterialFormDraft = {
+  ten_vat_tu: '',
+  don_vi: 'Chiếc',
+  nha_san_xuat: '',
+  dac_diem_ky_thuat: '',
+  tong_thiet_bi_su_dung: '',
+  target_plant: 'H1',
+  ton_kho_h1: '',
+  ton_kho_h2: '',
+  min_qty: '',
+  max_qty: '',
+  vi_tri: '',
+  nguoi_dat: '',
+  muc_dich: '',
+  workshops: [],
+  ghi_chu: '',
+};
+
 export function ApprovalsPage() {
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { user, isManagerOrAdmin, refreshDashboardSummary } = useAuth();
   const { pushToast } = useToast();
@@ -204,12 +390,19 @@ export function ApprovalsPage() {
   const pendingTableRef = useRef<HTMLDivElement>(null);
   const auditTableRef = useRef<HTMLDivElement>(null);
 
-  // Tab 1: duplicate_material_queue state
+  // Success banner with quick jump to Catalog to verify saved material immediately
+  const [lastSyncedBanner, setLastSyncedBanner] = useState<{
+    code: string;
+    message: string;
+  } | null>(null);
+
+  // Tab 1: duplicate_material_queue state + inline row selection across cards
   const [dupStatusFilter, setDupStatusFilter] = useState<string>('PENDING');
   const [conflictTypeFilter, setConflictTypeFilter] = useState<string>('ALL');
   const [duplicates, setDuplicates] = useState<DuplicateMaterialQueueDto[]>([]);
   const [dupTotal, setDupTotal] = useState(0);
   const [dupPendingCount, setDupPendingCount] = useState(0);
+  const [checkedQueueIds, setCheckedQueueIds] = useState<number[]>([]);
 
   // Tab 2: pending_code_materials state
   const [pendingStatusFilter, setPendingStatusFilter] = useState<string>('PENDING');
@@ -223,33 +416,39 @@ export function ApprovalsPage() {
   const [actionFilter, setActionFilter] = useState('');
   const [audits, setAudits] = useState<AuditLogDto[]>([]);
 
-  // Modal: Resolve Duplicate Group (ADMIN / MANAGER)
+  // Modal 1: Resolve Duplicate Group (single group with full pre-filled form)
   const [resolveGroupTarget, setResolveGroupTarget] = useState<DuplicateGroup | null>(null);
   const [selectedQueueIds, setSelectedQueueIds] = useState<number[]>([]);
   const [resolutionAction, setResolutionAction] = useState<ResolutionAction>('MERGE_SUM');
   const [preferredQueueId, setPreferredQueueId] = useState<number | null>(null);
   const [targetMaVatTu, setTargetMaVatTu] = useState('');
   const [resolutionNote, setResolutionNote] = useState('');
+  const [mergeDraft, setMergeDraft] = useState<MaterialFormDraft>(EMPTY_DRAFT);
   const [resolvingGroup, setResolvingGroup] = useState(false);
 
-  // Modal: Assign Pending Code (ADMIN / MANAGER / STAFF)
+  // Modal 1B: Bulk Sync Modal (sync selected rows across groups OR ALL pending rows)
+  const [bulkModalMode, setBulkModalMode] = useState<'selected' | 'all' | null>(null);
+  const [bulkAction, setBulkAction] = useState<ResolveDuplicateBulkPayload['resolution_action']>('MERGE_SUM');
+  const [bulkNote, setBulkNote] = useState('');
+  const [resolvingBulk, setResolvingBulk] = useState(false);
+
+  // Modal 2: Assign Pending Code (full pre-filled form)
   const [assignTarget, setAssignTarget] = useState<PendingCodeMaterialDto | null>(null);
   const [assignedMaVatTu, setAssignedMaVatTu] = useState('');
   const [assignNote, setAssignNote] = useState('');
+  const [assignDraft, setAssignDraft] = useState<MaterialFormDraft>(EMPTY_DRAFT);
   const [assigning, setAssigning] = useState(false);
 
-  // Modal: Cancel Pending Code (ADMIN / MANAGER)
+  // Modal 3: Cancel Pending Code
   const [cancelTarget, setCancelTarget] = useState<PendingCodeMaterialDto | null>(null);
   const [cancelNote, setCancelNote] = useState('');
   const [cancelling, setCancelling] = useState(false);
 
-  // Sync tab when URL ?tab=... changes externally (e.g. clicking Dashboard KPI)
   useEffect(() => {
     const nextTab = normalizeTabParam(searchParams.get('tab'));
     setTab(nextTab);
   }, [searchParams]);
 
-  // Debounce search query 250ms
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setDebouncedQ(searchText.trim());
@@ -264,7 +463,7 @@ export function ApprovalsPage() {
     setSearchParams({ tab: nextTab }, { replace: true });
   };
 
-  // Load active tab data with AbortController
+  // Load active tab data
   useEffect(() => {
     const controller = new AbortController();
     let active = true;
@@ -285,6 +484,7 @@ export function ApprovalsPage() {
           setDuplicates(res.items ?? []);
           setDupTotal(res.total ?? res.items?.length ?? 0);
           setDupPendingCount(res.pending_count ?? 0);
+          setCheckedQueueIds([]);
         } else if (tab === 'pending-codes') {
           const res = await wmsApi.getPendingCodes(
             {
@@ -363,6 +563,14 @@ export function ApprovalsPage() {
       const hasConflictWithDb = rows.some((r) => r.conflict_type === 'CONFLICT_WITH_DB');
       const existingMaterial = rows.find((r) => r.existing_material)?.existing_material ?? null;
       const batchIds = Array.from(new Set(rows.map((r) => r.batch_id)));
+      const batchFiles = Array.from(
+        new Set(rows.map((r) => r.batch_file_name).filter((x): x is string => Boolean(x))),
+      );
+      const groupTotalCount = Math.max(rows.length, ...rows.map((r) => r.group_total_count ?? 1));
+      const groupPendingCount = Math.max(
+        pendingRows.length,
+        ...rows.map((r) => r.group_pending_count ?? 0),
+      );
       groups.push({
         normalizedCode,
         rows,
@@ -371,39 +579,103 @@ export function ApprovalsPage() {
         hasConflictWithDb,
         existingMaterial,
         batchIds,
+        batchFiles,
+        groupTotalCount,
+        groupPendingCount,
       });
     });
 
     return groups;
   }, [duplicates]);
 
-  const openResolveGroupModal = (group: DuplicateGroup) => {
-    const pendingIds = group.pendingRows.map((r) => r.queue_id);
-    setResolveGroupTarget(group);
-    setSelectedQueueIds(pendingIds);
-    setResolutionAction(group.hasConflictWithDb && !group.hasDuplicateInFile ? 'MERGE_OVERWRITE' : 'MERGE_SUM');
-    setPreferredQueueId(pendingIds[0] ?? null);
-    setTargetMaVatTu('');
-    setResolutionNote('');
+  const allVisiblePendingIds = useMemo(
+    () => duplicates.filter((r) => r.resolution_status === 'PENDING').map((r) => r.queue_id),
+    [duplicates],
+  );
+
+  const toggleInlineRowCheck = (queueId: number) => {
+    setCheckedQueueIds((prev) =>
+      prev.includes(queueId) ? prev.filter((id) => id !== queueId) : [...prev, queueId],
+    );
   };
 
-  const toggleQueueSelection = (queueId: number) => {
+  const toggleInlineGroupCheck = (group: DuplicateGroup) => {
+    const gIds = group.pendingRows.map((r) => r.queue_id);
+    const allChecked = gIds.length > 0 && gIds.every((id) => checkedQueueIds.includes(id));
+    setCheckedQueueIds((prev) => {
+      if (allChecked) {
+        return prev.filter((id) => !gIds.includes(id));
+      }
+      return Array.from(new Set([...prev, ...gIds]));
+    });
+  };
+
+  const toggleAllVisibleChecks = () => {
+    const allChecked =
+      allVisiblePendingIds.length > 0 &&
+      allVisiblePendingIds.every((id) => checkedQueueIds.includes(id));
+    setCheckedQueueIds(allChecked ? [] : allVisiblePendingIds);
+  };
+
+  const openResolveGroupModal = (group: DuplicateGroup, preselectedIds?: number[]) => {
+    const groupPendingIds = group.pendingRows.map((r) => r.queue_id);
+    const inlineForGroup = groupPendingIds.filter((id) => checkedQueueIds.includes(id));
+    const initialIds =
+      preselectedIds && preselectedIds.length > 0
+        ? preselectedIds
+        : inlineForGroup.length > 0
+          ? inlineForGroup
+          : groupPendingIds;
+    const defaultAction: ResolutionAction =
+      group.hasConflictWithDb && !group.hasDuplicateInFile ? 'MERGE_OVERWRITE' : 'MERGE_SUM';
+    const initialPref = initialIds[0] ?? null;
+
+    setResolveGroupTarget(group);
+    setSelectedQueueIds(initialIds);
+    setResolutionAction(defaultAction);
+    setPreferredQueueId(initialPref);
+    setTargetMaVatTu('');
+    setResolutionNote('');
+    setMergeDraft(buildMergeDraft(group, initialIds, initialPref, defaultAction));
+  };
+
+  const handleModalActionChange = (nextAction: ResolutionAction) => {
+    setResolutionAction(nextAction);
+    if (resolveGroupTarget && nextAction !== 'IGNORE') {
+      setMergeDraft(buildMergeDraft(resolveGroupTarget, selectedQueueIds, preferredQueueId, nextAction));
+    }
+  };
+
+  const handleModalPreferredChange = (nextPref: number | null) => {
+    setPreferredQueueId(nextPref);
+    if (resolveGroupTarget && resolutionAction !== 'IGNORE') {
+      setMergeDraft(buildMergeDraft(resolveGroupTarget, selectedQueueIds, nextPref, resolutionAction));
+    }
+  };
+
+  const toggleModalQueueSelection = (queueId: number) => {
     setSelectedQueueIds((prev) => {
       const next = prev.includes(queueId)
         ? prev.filter((id) => id !== queueId)
         : [...prev, queueId];
-      if (preferredQueueId && !next.includes(preferredQueueId)) {
-        setPreferredQueueId(next[0] ?? null);
-      } else if (!preferredQueueId && next.length > 0) {
-        setPreferredQueueId(next[0]);
+      const nextPref =
+        preferredQueueId && next.includes(preferredQueueId) ? preferredQueueId : (next[0] ?? null);
+      setPreferredQueueId(nextPref);
+      if (resolveGroupTarget && next.length > 0 && resolutionAction !== 'IGNORE') {
+        setMergeDraft(buildMergeDraft(resolveGroupTarget, next, nextPref, resolutionAction));
       }
       return next;
     });
   };
 
+  const mergeValidationError = useMemo(
+    () => (resolutionAction === 'IGNORE' ? null : validateMaterialDraft(mergeDraft)),
+    [mergeDraft, resolutionAction],
+  );
+
   const handleResolveGroupSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!resolveGroupTarget || selectedQueueIds.length === 0) return;
+    if (!resolveGroupTarget || selectedQueueIds.length === 0 || mergeValidationError) return;
     if (resolutionAction === 'ASSIGN_NEW_CODE' && !targetMaVatTu.trim()) return;
     if (resolutionAction === 'MERGE_OVERWRITE' && !preferredQueueId) return;
 
@@ -423,12 +695,26 @@ export function ApprovalsPage() {
       ) {
         payload.preferred_queue_id = preferredQueueId;
       }
+      if (resolutionAction !== 'IGNORE') {
+        payload.override_data = draftToOverridePayload(mergeDraft);
+      }
 
-      await wmsApi.resolveDuplicateGroup(payload);
+      const res = await wmsApi.resolveDuplicateGroup(payload);
+      const savedCode = res?.target_ma_vat_tu || resolveGroupTarget.normalizedCode;
+
       pushToast(
         resolutionAction === 'IGNORE' ? 'warning' : 'success',
-        `Đã xử lý nhóm mã ${resolveGroupTarget.normalizedCode} (${selectedQueueIds.length} dòng) → ${resolutionActionLabel(resolutionAction)}`,
+        `Đã xử lý mã ${savedCode} (${selectedQueueIds.length} dòng) → ${resolutionActionLabel(resolutionAction)}`,
+        resolutionAction === 'IGNORE'
+          ? undefined
+          : 'Đã cập nhật đồng bộ vào Danh mục vật tư, Tồn kho H1/H2, Min/Max và Hồ sơ Spare!',
       );
+      if (resolutionAction !== 'IGNORE' && savedCode) {
+        setLastSyncedBanner({
+          code: savedCode,
+          message: `Đã gộp & đồng bộ thành công mã ${savedCode} (${selectedQueueIds.length} dòng) vào bộ nhớ dữ liệu và Hồ sơ Spare.`,
+        });
+      }
       setResolveGroupTarget(null);
       setReloadNonce((n) => n + 1);
       await refreshDashboardSummary();
@@ -443,21 +729,69 @@ export function ApprovalsPage() {
     }
   };
 
+  const handleBulkSyncSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!bulkModalMode) return;
+    if (bulkModalMode === 'selected' && checkedQueueIds.length === 0) return;
+
+    setResolvingBulk(true);
+    try {
+      const payload: ResolveDuplicateBulkPayload = {
+        resolution_action: bulkAction,
+        resolution_note: bulkNote.trim() || undefined,
+        ...(bulkModalMode === 'all'
+          ? { apply_all_pending: true }
+          : { queue_ids: checkedQueueIds, apply_all_pending: false }),
+      };
+      const res = await wmsApi.resolveDuplicateBulk(payload);
+      pushToast(
+        'success',
+        `Đã đồng bộ hàng loạt ${res.resolved_groups} mã (${res.resolved_rows} dòng) vào bộ nhớ!`,
+        res.updated_codes.length > 0
+          ? `Ví dụ mã đã cập nhật: ${res.updated_codes.slice(0, 5).join(', ')}`
+          : undefined,
+      );
+      if (res.updated_codes.length > 0) {
+        setLastSyncedBanner({
+          code: res.updated_codes[0],
+          message: `Đã đồng bộ thành công ${res.resolved_groups} nhóm mã (${res.resolved_rows} dòng) vào Danh mục vật tư & Hồ sơ Spare.`,
+        });
+      }
+      setBulkModalMode(null);
+      setBulkNote('');
+      setCheckedQueueIds([]);
+      setReloadNonce((n) => n + 1);
+      await refreshDashboardSummary();
+    } catch (err) {
+      pushToast(
+        'error',
+        'Đồng bộ hàng loạt thất bại',
+        err instanceof Error ? err.message : undefined,
+      );
+    } finally {
+      setResolvingBulk(false);
+    }
+  };
+
   const openAssignModal = (row: PendingCodeMaterialDto) => {
     setAssignTarget(row);
     setAssignedMaVatTu('');
     setAssignNote('');
+    setAssignDraft(buildAssignDraft(row));
   };
+
+  const assignValidationError = useMemo(() => validateMaterialDraft(assignDraft), [assignDraft]);
 
   const handleAssignPendingSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!assignTarget || !assignedMaVatTu.trim()) return;
+    if (!assignTarget || !assignedMaVatTu.trim() || assignValidationError) return;
     setAssigning(true);
     try {
       const code = assignedMaVatTu.trim();
       const res = await wmsApi.assignPendingCode(assignTarget.pending_id, {
         assigned_ma_vat_tu: code,
         note: assignNote.trim() || undefined,
+        override_data: draftToOverridePayload(assignDraft),
       });
 
       if (res?.status === 'MOVED_TO_DUPLICATE') {
@@ -471,11 +805,16 @@ export function ApprovalsPage() {
         );
       } else {
         setMovedToDupBanner(null);
+        const savedCode = res?.assigned_ma_vat_tu || code;
         pushToast(
           'success',
-          `Đã gắn mã ${code} & đẩy vào kho thành công!`,
+          `Đã gắn mã ${savedCode} & đẩy đầy đủ thông số + tồn kho vào bộ nhớ!`,
           `Phiếu #${assignTarget.pending_id} • Dòng Excel ${assignTarget.source_row_number}`,
         );
+        setLastSyncedBanner({
+          code: savedCode,
+          message: `Đã gắn mã ${savedCode} kèm thông số kỹ thuật, tồn kho nhập, Min/Max và đẩy thẳng vào bộ nhớ dữ liệu.`,
+        });
       }
 
       setAssignTarget(null);
@@ -573,37 +912,16 @@ export function ApprovalsPage() {
     }
   };
 
-  const renderJsonBlock = (data: unknown, colorClass: string) => {
-    if (data === null || data === undefined || data === '') {
-      return <span className="text-[#64748B]">—</span>;
-    }
-    const text = typeof data === 'string' ? data : JSON.stringify(data, null, 2);
-    return (
-      <pre
-        className={`max-h-40 max-w-xs overflow-auto rounded bg-[#090F1C] p-2 font-mono text-[10px] ${colorClass}`}
-      >
-        {text}
-      </pre>
-    );
-  };
-
-  const assignTargetParsed = useMemo(
-    () => (assignTarget ? parseRawPayload(assignTarget.raw_payload_json) : null),
-    [assignTarget],
-  );
-
   return (
     <div className="min-w-0 space-y-4">
       {/* Page Header */}
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl font-bold text-[#F1F5F9]">
-              Xử lý mã trùng, Gắn mã &amp; Nhật ký
-            </h1>
-          </div>
+          <h1 className="text-xl font-bold text-[#F1F5F9]">
+            Xử lý mã trùng, Gắn mã &amp; Nhật ký
+          </h1>
           <p className="mt-0.5 text-xs text-[#94A3B8]">
-            Gộp các dòng vật tư trùng khi nhập Excel, gắn mã chính thức cho vật tư mới và theo dõi lịch sử thao tác.
+            Gộp / đồng bộ vật tư trùng theo dòng tích hoặc toàn bộ, gắn mã mới kèm đầy đủ thông số &amp; tồn kho, và giám sát lịch sử Trước → Sau.
           </p>
         </div>
 
@@ -623,6 +941,33 @@ export function ApprovalsPage() {
         </div>
       </div>
 
+      {/* Quick Verification Banner after Merge/Assign */}
+      {lastSyncedBanner && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#10B981]/50 bg-[#10B981]/15 px-4 py-3 text-xs text-[#D1FAE5]">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#34D399]" />
+            <span>{lastSyncedBanner.message}</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => navigate(`/catalog?q=${encodeURIComponent(lastSyncedBanner.code)}`)}
+              icon={<ExternalLink className="h-3.5 w-3.5" />}
+            >
+              Mở xem ngay mã {lastSyncedBanner.code} ở Tab Vật tư
+            </Button>
+            <button
+              type="button"
+              onClick={() => setLastSyncedBanner(null)}
+              className="text-[11px] text-[#A7F3D0] hover:underline"
+            >
+              Đóng
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* 3 Sub-Tabs Switcher */}
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-[#1E2D4A] pb-3">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -632,7 +977,7 @@ export function ApprovalsPage() {
             onClick={() => switchTab('duplicates')}
             icon={<CopyCheck className="h-3.5 w-3.5" />}
           >
-            1. Xử lý mã trùng
+            1. Xử lý mã trùng &amp; Đồng bộ
             {dupPendingCount > 0 && (
               <span className="ml-1 rounded bg-[#090F1C]/60 px-1.5 py-0.5 font-mono text-[10px] text-[#F59E0B]">
                 {dupPendingCount.toLocaleString('en-US')}
@@ -691,10 +1036,10 @@ export function ApprovalsPage() {
                 leftIcon={<Search className="h-3.5 w-3.5" />}
                 placeholder={
                   tab === 'duplicates'
-                    ? 'Tìm theo Mã VT, Tên vật tư, Nhà sản xuất...'
+                    ? 'Tìm theo Mã VT, Tên vật tư, Thông số KT, Nhà SX...'
                     : tab === 'pending-codes'
-                      ? 'Tìm theo mã tạm, Tên vật tư, ghi chú...'
-                      : 'Tìm theo người thao tác, đối tượng, lý do...'
+                      ? 'Tìm theo mã tạm, Tên vật tư, Thông số KT...'
+                      : 'Tìm theo Mã VT, Người thao tác, Trường thay đổi, Lý do...'
                 }
               />
             </div>
@@ -724,8 +1069,8 @@ export function ApprovalsPage() {
                 onChange={(e) => setConflictTypeFilter(e.target.value)}
                 options={[
                   { value: 'ALL', label: 'Loại xung đột: Tất cả' },
-                  { value: 'DUPLICATE_IN_FILE', label: 'Trùng trong file' },
-                  { value: 'CONFLICT_WITH_DB', label: 'Khác thông tin hiện có' },
+                  { value: 'DUPLICATE_IN_FILE', label: 'Trùng nhiều dòng trong file' },
+                  { value: 'CONFLICT_WITH_DB', label: 'Trùng mã & khác thông tin hiện có' },
                 ]}
               />
             </div>
@@ -763,39 +1108,82 @@ export function ApprovalsPage() {
         )}
 
         {tab === 'audit' && (
-          <div className="min-w-0 md:col-span-4">
-            <Input
+          <div className="min-w-0 md:col-span-5">
+            <Select
               value={actionFilter}
               onChange={(e) => setActionFilter(e.target.value)}
-              placeholder="Lọc theo loại hành động..."
+              options={AUDIT_ACTION_FILTER_OPTIONS}
             />
           </div>
         )}
       </div>
 
       {/* ===================================================================== */}
-      {/* SUB-TAB 1: DUPLICATE MATERIAL QUEUE                                   */}
+      {/* SUB-TAB 1: DUPLICATE MATERIAL QUEUE & SYNC                            */}
       {/* ===================================================================== */}
       {tab === 'duplicates' && (
         <div className="min-w-0 space-y-3.5">
-          {/* Summary strip */}
-          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-[#1E2D4A] bg-[#090F1C] px-4 py-2.5 text-xs text-[#94A3B8]">
+          {/* Bulk Sync & Summary Toolbar */}
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-xl border border-[#1E2D4A] bg-[#090F1C] px-4 py-3 text-xs text-[#94A3B8]">
             <div className="flex min-w-0 flex-wrap items-center gap-3">
+              {isManagerOrAdmin && allVisiblePendingIds.length > 0 && (
+                <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[#1E2D4A] bg-[#111B2E] px-2.5 py-1.5 text-xs font-medium text-[#F1F5F9]">
+                  <input
+                    type="checkbox"
+                    checked={
+                      allVisiblePendingIds.length > 0 &&
+                      allVisiblePendingIds.every((id) => checkedQueueIds.includes(id))
+                    }
+                    onChange={toggleAllVisibleChecks}
+                    className="h-3.5 w-3.5 accent-[#3B82F6]"
+                  />
+                  <span>
+                    Chọn tất cả trang này ({checkedQueueIds.length}/{allVisiblePendingIds.length})
+                  </span>
+                </label>
+              )}
               <span>
                 Đang hiển thị{' '}
                 <strong className="wms-tabular text-[#F1F5F9]">
                   {duplicateGroups.length.toLocaleString('en-US')}
                 </strong>{' '}
-                nhóm mã vật tư ({duplicates.length.toLocaleString('en-US')} /{' '}
+                nhóm mã ({duplicates.length.toLocaleString('en-US')} /{' '}
                 {dupTotal.toLocaleString('en-US')} dòng)
               </span>
               <Badge variant={dupPendingCount > 0 ? 'warning' : 'success'}>
                 Chờ xử lý toàn hệ thống: {dupPendingCount.toLocaleString('en-US')} dòng
               </Badge>
             </div>
-            <span className="min-w-0 text-[11px] text-[#64748B]">
-              Gom nhóm theo mã vật tư chuẩn • Quyền duyệt: Quản lý / Quản trị viên
-            </span>
+
+            {isManagerOrAdmin && dupPendingCount > 0 && (
+              <div className="flex flex-wrap items-center gap-2">
+                {checkedQueueIds.length > 0 && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      setBulkAction('MERGE_SUM');
+                      setBulkNote('');
+                      setBulkModalMode('selected');
+                    }}
+                    icon={<GitMerge className="h-3.5 w-3.5" />}
+                  >
+                    Đồng bộ dòng đã tích ({checkedQueueIds.length})
+                  </Button>
+                )}
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    setBulkAction('MERGE_SUM');
+                    setBulkNote('');
+                    setBulkModalMode('all');
+                  }}
+                  icon={<Layers className="h-3.5 w-3.5" />}
+                >
+                  Đồng bộ tất cả ({dupPendingCount.toLocaleString('en-US')})
+                </Button>
+              </div>
+            )}
           </div>
 
           {loading ? (
@@ -810,6 +1198,12 @@ export function ApprovalsPage() {
             duplicateGroups.map((group) => {
               const firstParsed = parseRawPayload(group.rows[0]?.raw_payload_json);
               const existing = group.existingMaterial;
+              const groupPendingIds = group.pendingRows.map((r) => r.queue_id);
+              const checkedInGroup = groupPendingIds.filter((id) => checkedQueueIds.includes(id));
+              const allGroupChecked =
+                groupPendingIds.length > 0 && checkedInGroup.length === groupPendingIds.length;
+              const totalAppearances = group.groupTotalCount + (existing ? 1 : 0);
+
               return (
                 <div
                   key={group.normalizedCode}
@@ -819,7 +1213,13 @@ export function ApprovalsPage() {
                   <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 border-b border-[#1E2D4A] bg-[#090F1C] px-4 py-3">
                     <div className="flex min-w-0 flex-wrap items-center gap-2">
                       <CodeCell rawCode={group.normalizedCode} />
-                      <Badge variant="info">{group.rows.length} dòng</Badge>
+                      <Badge variant="info">
+                        Tổng {totalAppearances} bản ghi (
+                        {existing
+                          ? `1 trong kho + ${group.groupPendingCount} chờ gộp`
+                          : `${group.groupPendingCount} dòng trùng chờ gộp`}
+                        )
+                      </Badge>
                       {group.hasDuplicateInFile && (
                         <Badge variant="warning" className="border-[#EF4444]/40 text-[#F59E0B]">
                           <AlertTriangle className="h-3 w-3 text-[#EF4444]" />
@@ -833,7 +1233,7 @@ export function ApprovalsPage() {
                         </Badge>
                       )}
                       <span className="font-mono text-[11px] text-[#64748B]">
-                        Đợt nhập: {group.batchIds.map((id) => `#${id}`).join(', ')}
+                        Nguồn: {group.batchFiles.length > 0 ? group.batchFiles.join(', ') : group.batchIds.map((id) => `#${id}`).join(', ')}
                       </span>
                     </div>
 
@@ -845,7 +1245,9 @@ export function ApprovalsPage() {
                             onClick={() => openResolveGroupModal(group)}
                             icon={<GitMerge className="h-3.5 w-3.5" />}
                           >
-                            Xử lý gộp nhóm này ({group.pendingRows.length})
+                            {checkedInGroup.length > 0
+                              ? `Gộp / Đồng bộ ${checkedInGroup.length} dòng đã tích`
+                              : `Gộp / Đồng bộ nhóm này (${group.pendingRows.length})`}
                           </Button>
                         ) : (
                           <Badge variant="neutral">
@@ -860,17 +1262,17 @@ export function ApprovalsPage() {
                   </div>
 
                   {/* Side-by-side comparison box for conflict with existing */}
-                  {group.hasConflictWithDb && existing && (
+                  {existing && (
                     <div className="border-b border-[#1E2D4A] bg-[#A855F7]/5 px-4 py-3">
                       <p className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#C084FC]">
                         <Database className="h-3.5 w-3.5" />
-                        So sánh song song với vật tư hiện có trong kho
+                        So sánh trực tiếp với bản ghi hiện có trong bộ nhớ
                       </p>
                       <div className="grid gap-3 md:grid-cols-2">
                         <div className="rounded-lg border border-[#1E2D4A] bg-[#090F1C] p-3 text-xs">
                           <div className="mb-1.5 flex items-center justify-between gap-2">
                             <span className="font-semibold text-[#10B981]">
-                              Thông tin hiện tại trong kho
+                              Bản ghi đang lưu trong kho
                             </span>
                             <span className="font-mono text-[11px] text-[#3B82F6]">
                               {existing.ma_vat_tu}
@@ -883,15 +1285,35 @@ export function ApprovalsPage() {
                                 {existing.ten_vat_tu || '—'}
                               </span>
                             </div>
+                            <div className="col-span-2">
+                              <span className="text-[#64748B]">Thông số KT:</span>{' '}
+                              <span className="text-[#CBD5E1]">
+                                {existing.dac_diem_ky_thuat || '—'}
+                              </span>
+                            </div>
+                            <div>
+                              <span className="text-[#64748B]">Tồn H1 / H2:</span>{' '}
+                              <strong className="wms-tabular text-[#3B82F6]">
+                                {formatOptionalQty(existing.ton_kho_h1)}
+                              </strong>{' '}
+                              /{' '}
+                              <strong className="wms-tabular text-[#14B8A6]">
+                                {formatOptionalQty(existing.ton_kho_h2)}
+                              </strong>
+                            </div>
+                            <div>
+                              <span className="text-[#64748B]">Min / Max:</span>{' '}
+                              <span className="wms-tabular text-[#F59E0B]">
+                                {formatOptionalQty(existing.min_qty)} / {formatOptionalQty(existing.max_qty)}
+                              </span>
+                            </div>
                             <div>
                               <span className="text-[#64748B]">Đơn vị:</span>{' '}
                               <span className="text-[#F1F5F9]">{existing.don_vi || '—'}</span>
                             </div>
                             <div>
                               <span className="text-[#64748B]">Nhà SX:</span>{' '}
-                              <span className="text-[#F1F5F9]">
-                                {existing.nha_san_xuat || '—'}
-                              </span>
+                              <span className="text-[#F1F5F9]">{existing.nha_san_xuat || '—'}</span>
                             </div>
                           </div>
                         </div>
@@ -899,7 +1321,7 @@ export function ApprovalsPage() {
                         <div className="rounded-lg border border-[#A855F7]/35 bg-[#090F1C] p-3 text-xs">
                           <div className="mb-1.5 flex items-center justify-between gap-2">
                             <span className="font-semibold text-[#C084FC]">
-                              Dữ liệu Excel tải lên (Dòng {group.rows[0]?.source_row_number})
+                              Dòng trùng mới tải lên (Dòng R{group.rows[0]?.source_row_number})
                             </span>
                             <span className="font-mono text-[11px] text-[#F59E0B]">
                               {group.rows[0]?.raw_ma_vat_tu}
@@ -920,32 +1342,35 @@ export function ApprovalsPage() {
                                 {firstParsed.ten_vat_tu || '—'}
                               </span>
                             </div>
-                            <div>
-                              <span className="text-[#64748B]">Đơn vị:</span>{' '}
-                              <span
-                                className={
-                                  firstParsed.don_vi &&
-                                  firstParsed.don_vi.trim().toLowerCase() !==
-                                    (existing.don_vi ?? '').trim().toLowerCase()
-                                    ? 'rounded bg-[#F59E0B]/20 px-1 font-semibold text-[#F59E0B]'
-                                    : 'text-[#F1F5F9]'
-                                }
-                              >
-                                {firstParsed.don_vi || '—'}
+                            <div className="col-span-2">
+                              <span className="text-[#64748B]">Thông số KT:</span>{' '}
+                              <span className="text-[#CBD5E1]">
+                                {firstParsed.dac_diem_ky_thuat || '—'}
                               </span>
                             </div>
                             <div>
-                              <span className="text-[#64748B]">Nhà SX:</span>{' '}
-                              <span
-                                className={
-                                  (firstParsed.nha_san_xuat ?? '').trim().toLowerCase() !==
-                                  (existing.nha_san_xuat ?? '').trim().toLowerCase()
-                                    ? 'rounded bg-[#F59E0B]/20 px-1 font-semibold text-[#F59E0B]'
-                                    : 'text-[#F1F5F9]'
-                                }
-                              >
-                                {firstParsed.nha_san_xuat || '—'}
+                              <span className="text-[#64748B]">Tồn H1 / H2:</span>{' '}
+                              <strong className="wms-tabular text-[#3B82F6]">
+                                {formatOptionalQty(firstParsed.ton_kho_h1)}
+                              </strong>{' '}
+                              /{' '}
+                              <strong className="wms-tabular text-[#14B8A6]">
+                                {formatOptionalQty(firstParsed.ton_kho_h2)}
+                              </strong>
+                            </div>
+                            <div>
+                              <span className="text-[#64748B]">Min / Max:</span>{' '}
+                              <span className="wms-tabular text-[#F59E0B]">
+                                {formatOptionalQty(firstParsed.min_qty)} / {formatOptionalQty(firstParsed.max_qty)}
                               </span>
+                            </div>
+                            <div>
+                              <span className="text-[#64748B]">Đơn vị:</span>{' '}
+                              <span className="text-[#F1F5F9]">{firstParsed.don_vi || '—'}</span>
+                            </div>
+                            <div>
+                              <span className="text-[#64748B]">Nhà SX:</span>{' '}
+                              <span className="text-[#F1F5F9]">{firstParsed.nha_san_xuat || '—'}</span>
                             </div>
                           </div>
                         </div>
@@ -953,14 +1378,27 @@ export function ApprovalsPage() {
                     </div>
                   )}
 
-                  {/* Group Rows Table */}
+                  {/* Group Rows Table with inline checkboxes */}
                   <div className="overflow-x-auto">
                     <table className="w-full text-left text-xs">
                       <thead className="border-b border-[#1E2D4A] bg-[#0C1426] text-[10px] uppercase text-[#94A3B8]">
                         <tr>
+                          {isManagerOrAdmin && (
+                            <th className="w-10 px-3 py-2 text-center">
+                              {group.pendingRows.length > 0 && (
+                                <input
+                                  type="checkbox"
+                                  checked={allGroupChecked}
+                                  onChange={() => toggleInlineGroupCheck(group)}
+                                  title="Tích chọn tất cả dòng chờ xử lý trong nhóm này"
+                                  className="h-3.5 w-3.5 cursor-pointer accent-[#3B82F6]"
+                                />
+                              )}
+                            </th>
+                          )}
                           <th className="px-3.5 py-2">Mã phiếu / Dòng</th>
                           <th className="px-3.5 py-2">Mã gốc Excel</th>
-                          <th className="px-3.5 py-2">Tên vật tư</th>
+                          <th className="px-3.5 py-2">Tên vật tư &amp; Thông số KT</th>
                           <th className="px-3.5 py-2">ĐVT</th>
                           <th className="px-3.5 py-2">Nhà SX</th>
                           <th className="px-3.5 py-2 text-right">Tồn H1</th>
@@ -972,44 +1410,66 @@ export function ApprovalsPage() {
                       <tbody className="divide-y divide-[#1E2D4A]/60">
                         {group.rows.map((row) => {
                           const p = parseRawPayload(row.raw_payload_json);
+                          const isPending = row.resolution_status === 'PENDING';
+                          const isChecked = checkedQueueIds.includes(row.queue_id);
                           const nameDiffers =
                             existing &&
                             p.ten_vat_tu &&
                             p.ten_vat_tu.trim().toLowerCase() !==
                               (existing.ten_vat_tu ?? '').trim().toLowerCase();
                           return (
-                            <tr key={row.queue_id} className="hover:bg-[#16223A]/70">
+                            <tr
+                              key={row.queue_id}
+                              className={
+                                isChecked
+                                  ? 'bg-[#3B82F6]/10 hover:bg-[#3B82F6]/15'
+                                  : 'hover:bg-[#16223A]/70'
+                              }
+                            >
+                              {isManagerOrAdmin && (
+                                <td className="px-3 py-2.5 text-center">
+                                  {isPending ? (
+                                    <input
+                                      type="checkbox"
+                                      checked={isChecked}
+                                      onChange={() => toggleInlineRowCheck(row.queue_id)}
+                                      className="h-3.5 w-3.5 cursor-pointer accent-[#3B82F6]"
+                                    />
+                                  ) : (
+                                    <span className="text-[#475569]">—</span>
+                                  )}
+                                </td>
+                              )}
                               <td className="wms-tabular whitespace-nowrap px-3.5 py-2.5">
                                 <span className="font-mono text-[#64748B]">#{row.queue_id}</span>
                                 <span className="ml-1.5 rounded bg-[#090F1C] px-1.5 py-0.5 font-mono text-[10px] text-[#3B82F6]">
                                   R{row.source_row_number}
                                 </span>
+                                {row.batch_file_name && (
+                                  <p className="mt-0.5 max-w-[140px] truncate text-[10px] text-[#64748B]" title={row.batch_file_name}>
+                                    {row.batch_file_name}
+                                  </p>
+                                )}
                               </td>
                               <td className="px-3.5 py-2.5 font-mono text-[11px] text-[#F1F5F9]">
                                 {row.raw_ma_vat_tu}
                               </td>
-                              <td className="max-w-[240px] px-3.5 py-2.5">
+                              <td className="max-w-[300px] px-3.5 py-2.5">
                                 <p
-                                  className={`truncate font-medium ${
+                                  className={`whitespace-pre-wrap break-words font-medium ${
                                     nameDiffers ? 'text-[#F59E0B]' : 'text-[#F1F5F9]'
                                   }`}
-                                  title={p.ten_vat_tu ?? ''}
                                 >
                                   {p.ten_vat_tu || '—'}
                                 </p>
                                 {p.dac_diem_ky_thuat && (
-                                  <p
-                                    className="truncate text-[10px] text-[#64748B]"
-                                    title={p.dac_diem_ky_thuat}
-                                  >
+                                  <p className="mt-0.5 whitespace-pre-wrap break-words text-[10px] text-[#94A3B8]">
                                     {p.dac_diem_ky_thuat}
                                   </p>
                                 )}
                               </td>
                               <td className="px-3.5 py-2.5 text-[#CBD5E1]">{p.don_vi || '—'}</td>
-                              <td className="max-w-[130px] truncate px-3.5 py-2.5 text-[#94A3B8]">
-                                {p.nha_san_xuat || '—'}
-                              </td>
+                              <td className="px-3.5 py-2.5 text-[#94A3B8]">{p.nha_san_xuat || '—'}</td>
                               <td className="wms-tabular px-3.5 py-2.5 text-right font-semibold text-[#3B82F6]">
                                 {formatOptionalQty(p.ton_kho_h1)}
                               </td>
@@ -1030,16 +1490,19 @@ export function ApprovalsPage() {
                                     </Badge>
                                   )}
                                   {row.target_ma_vat_tu && (
-                                    <span className="font-mono text-[10px] text-[#10B981]">
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        navigate(`/catalog?q=${encodeURIComponent(row.target_ma_vat_tu!)}`)
+                                      }
+                                      className="font-mono text-[10px] text-[#10B981] hover:underline"
+                                    >
                                       → {row.target_ma_vat_tu}
-                                    </span>
+                                    </button>
                                   )}
                                 </div>
                                 {row.resolution_note && (
-                                  <p
-                                    className="mt-0.5 max-w-[200px] truncate text-[10px] text-[#94A3B8]"
-                                    title={row.resolution_note}
-                                  >
+                                  <p className="mt-0.5 text-[10px] text-[#94A3B8]">
                                     Ghi chú: {row.resolution_note}
                                   </p>
                                 )}
@@ -1102,7 +1565,7 @@ export function ApprovalsPage() {
               </Badge>
             </div>
             <span className="min-w-0 text-[11px] text-[#64748B]">
-              Nhân viên kho, Quản lý &amp; Quản trị viên được gắn mã và đẩy vào kho
+              Gắn mã + nhập đủ thông số kỹ thuật, Min/Max, SL thực tế nhập, người đặt, mục đích, xưởng → đẩy thẳng vào kho
             </span>
           </div>
 
@@ -1110,140 +1573,147 @@ export function ApprovalsPage() {
           <div className="hidden overflow-x-clip rounded-xl border border-[#1E2D4A] bg-[#111B2E] md:block">
             <div ref={pendingTableRef} className="overflow-x-auto rounded-t-xl">
               <table className="w-full text-left text-xs">
-              <thead className="border-b border-[#1E2D4A] bg-[#090F1C] text-[11px] uppercase text-[#94A3B8]">
-                <tr>
-                  <th className="px-3.5 py-3">ID / Dòng Excel</th>
-                  <th className="px-3.5 py-3">Mã gốc Excel</th>
-                  <th className="px-3.5 py-3">Loại lỗi</th>
-                  <th className="px-3.5 py-3">Tên vật tư / ĐVT</th>
-                  <th className="px-3.5 py-3 text-right">Tồn H1</th>
-                  <th className="px-3.5 py-3 text-right">Tồn H2</th>
-                  <th className="px-3.5 py-3">Trạng thái</th>
-                  <th className="px-3.5 py-3 text-right">Thao tác</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#1E2D4A]/60">
-                {pendingCodes.length === 0 ? (
+                <thead className="border-b border-[#1E2D4A] bg-[#090F1C] text-[11px] uppercase text-[#94A3B8]">
                   <tr>
-                    <td colSpan={8} className="px-4 py-10 text-center text-[#94A3B8]">
-                      {loading
-                        ? 'Đang tải danh sách vật tư chờ gắn mã...'
-                        : 'Không có vật tư chờ gắn mã nào khớp bộ lọc.'}
-                    </td>
+                    <th className="px-3.5 py-3">ID / Dòng / Nguồn</th>
+                    <th className="px-3.5 py-3">Mã gốc Excel</th>
+                    <th className="px-3.5 py-3">Loại lỗi</th>
+                    <th className="px-3.5 py-3">Tên vật tư &amp; Thông số kỹ thuật</th>
+                    <th className="px-3.5 py-3 text-right">Tồn H1</th>
+                    <th className="px-3.5 py-3 text-right">Tồn H2</th>
+                    <th className="px-3.5 py-3">Trạng thái</th>
+                    <th className="px-3.5 py-3 text-right">Thao tác</th>
                   </tr>
-                ) : (
-                  pendingCodes.map((row) => {
-                    const p = parseRawPayload(row.raw_payload_json);
-                    const hasRawCode = Boolean(row.raw_ma_vat_tu && row.raw_ma_vat_tu.trim());
-                    return (
-                      <tr key={row.pending_id} className="hover:bg-[#16223A]">
-                        <td className="wms-tabular whitespace-nowrap px-3.5 py-2.5">
-                          <span className="font-mono text-[#64748B]">#{row.pending_id}</span>
-                          <div className="mt-0.5 flex items-center gap-1.5">
-                            <span className="rounded bg-[#090F1C] px-1.5 py-0.5 font-mono text-[10px] text-[#3B82F6]">
-                              Dòng R{row.source_row_number}
-                            </span>
-                            <span className="font-mono text-[10px] text-[#64748B]">
-                              B#{row.batch_id}
-                            </span>
-                          </div>
-                        </td>
-                        <td className="max-w-[200px] px-3.5 py-2.5">
-                          {hasRawCode ? (
-                            <span
-                              className="inline-block max-w-[190px] truncate rounded border border-[#F59E0B]/35 bg-[#F59E0B]/10 px-2 py-0.5 font-mono text-[11px] font-medium text-[#F59E0B]"
-                              title={row.raw_ma_vat_tu ?? ''}
-                            >
-                              {row.raw_ma_vat_tu}
-                            </span>
-                          ) : (
-                            <span className="inline-block rounded border border-[#EF4444]/35 bg-[#EF4444]/10 px-2 py-0.5 font-mono text-[11px] italic text-[#EF4444]">
-                              (Trống)
-                            </span>
-                          )}
-                        </td>
-                        <td className="px-3.5 py-2.5">{issueTypeBadge(row.issue_type)}</td>
-                        <td className="max-w-[240px] px-3.5 py-2.5">
-                          <p
-                            className="truncate font-medium text-[#F1F5F9]"
-                            title={p.ten_vat_tu ?? ''}
-                          >
-                            {p.ten_vat_tu || '—'}
-                          </p>
-                          <p className="truncate text-[11px] text-[#94A3B8]">
-                            ĐVT: {p.don_vi || '—'}
-                            {p.nha_san_xuat ? ` • ${p.nha_san_xuat}` : ''}
-                          </p>
-                        </td>
-                        <td className="wms-tabular px-3.5 py-2.5 text-right font-semibold text-[#3B82F6]">
-                          {formatOptionalQty(p.ton_kho_h1)}
-                        </td>
-                        <td className="wms-tabular px-3.5 py-2.5 text-right font-semibold text-[#14B8A6]">
-                          {formatOptionalQty(p.ton_kho_h2)}
-                        </td>
-                        <td className="px-3.5 py-2.5">
-                          <Badge variant={pendingStatusVariant(row.status)}>
-                            {pendingStatusLabel(row.status)}
-                          </Badge>
-                          {row.assigned_ma_vat_tu && (
-                            <p className="mt-1 font-mono text-[11px] font-semibold text-[#10B981]">
-                              → {row.assigned_ma_vat_tu}
-                            </p>
-                          )}
-                          {row.note && (
-                            <p
-                              className="mt-0.5 max-w-[180px] truncate text-[10px] text-[#94A3B8]"
-                              title={row.note}
-                            >
-                              {row.note}
-                            </p>
-                          )}
-                        </td>
-                        <td className="px-3.5 py-2.5 text-right">
-                          {row.status === 'PENDING' ? (
-                            <div className="inline-flex flex-wrap justify-end gap-1.5">
-                              {canAssignPending ? (
-                                <Button
-                                  size="sm"
-                                  onClick={() => openAssignModal(row)}
-                                  icon={<Tag className="h-3 w-3" />}
-                                >
-                                  Gắn mã &amp; Đẩy vào kho
-                                </Button>
-                              ) : (
-                                <Badge variant="neutral">
-                                  <Lock className="h-3 w-3" />
-                                  Chỉ xem
-                                </Badge>
-                              )}
-                              {isManagerOrAdmin && (
-                                <Button
-                                  size="sm"
-                                  variant="danger"
-                                  onClick={() => {
-                                    setCancelTarget(row);
-                                    setCancelNote('');
-                                  }}
-                                  icon={<Ban className="h-3 w-3" />}
-                                >
-                                  Hủy
-                                </Button>
-                              )}
+                </thead>
+                <tbody className="divide-y divide-[#1E2D4A]/60">
+                  {pendingCodes.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="px-4 py-10 text-center text-[#94A3B8]">
+                        {loading
+                          ? 'Đang tải danh sách vật tư chờ gắn mã...'
+                          : 'Không có vật tư chờ gắn mã nào khớp bộ lọc.'}
+                      </td>
+                    </tr>
+                  ) : (
+                    pendingCodes.map((row) => {
+                      const p = parseRawPayload(row.raw_payload_json);
+                      const hasRawCode = Boolean(row.raw_ma_vat_tu && row.raw_ma_vat_tu.trim());
+                      return (
+                        <tr key={row.pending_id} className="hover:bg-[#16223A]">
+                          <td className="wms-tabular whitespace-nowrap px-3.5 py-2.5">
+                            <span className="font-mono text-[#64748B]">#{row.pending_id}</span>
+                            <div className="mt-0.5 flex items-center gap-1.5">
+                              <span className="rounded bg-[#090F1C] px-1.5 py-0.5 font-mono text-[10px] text-[#3B82F6]">
+                                R{row.source_row_number}
+                              </span>
+                              <span className="font-mono text-[10px] text-[#64748B]">
+                                {row.batch_file_name || `B#${row.batch_id}`}
+                              </span>
                             </div>
-                          ) : (
-                            <span className="text-[11px] text-[#64748B]">
-                              {row.assigned_by ? `${row.assigned_by}` : 'Đã chốt'}
-                            </span>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
+                          </td>
+                          <td className="max-w-[200px] px-3.5 py-2.5">
+                            {hasRawCode ? (
+                              <span
+                                className="inline-block max-w-[190px] truncate rounded border border-[#F59E0B]/35 bg-[#F59E0B]/10 px-2 py-0.5 font-mono text-[11px] font-medium text-[#F59E0B]"
+                                title={row.raw_ma_vat_tu ?? ''}
+                              >
+                                {row.raw_ma_vat_tu}
+                              </span>
+                            ) : (
+                              <span className="inline-block rounded border border-[#EF4444]/35 bg-[#EF4444]/10 px-2 py-0.5 font-mono text-[11px] italic text-[#EF4444]">
+                                (Trống)
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-3.5 py-2.5">{issueTypeBadge(row.issue_type)}</td>
+                          <td className="max-w-[320px] px-3.5 py-2.5">
+                            <p className="whitespace-pre-wrap break-words font-medium text-[#F1F5F9]">
+                              {p.ten_vat_tu || '—'}
+                            </p>
+                            {p.dac_diem_ky_thuat && (
+                              <p className="mt-0.5 whitespace-pre-wrap break-words text-[11px] text-[#CBD5E1]">
+                                {p.dac_diem_ky_thuat}
+                              </p>
+                            )}
+                            <p className="mt-0.5 text-[11px] text-[#94A3B8]">
+                              ĐVT: {p.don_vi || '—'}
+                              {p.nha_san_xuat ? ` • ${p.nha_san_xuat}` : ''}
+                              {p.xuong_su_dung ? ` • Xưởng: ${p.xuong_su_dung}` : ''}
+                            </p>
+                          </td>
+                          <td className="wms-tabular px-3.5 py-2.5 text-right font-semibold text-[#3B82F6]">
+                            {formatOptionalQty(p.ton_kho_h1)}
+                          </td>
+                          <td className="wms-tabular px-3.5 py-2.5 text-right font-semibold text-[#14B8A6]">
+                            {formatOptionalQty(p.ton_kho_h2)}
+                          </td>
+                          <td className="px-3.5 py-2.5">
+                            <Badge variant={pendingStatusVariant(row.status)}>
+                              {pendingStatusLabel(row.status)}
+                            </Badge>
+                            {row.assigned_ma_vat_tu && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  navigate(`/catalog?q=${encodeURIComponent(row.assigned_ma_vat_tu!)}`)
+                                }
+                                className="mt-1 block font-mono text-[11px] font-semibold text-[#10B981] hover:underline"
+                              >
+                                → {row.assigned_ma_vat_tu}
+                              </button>
+                            )}
+                            {row.note && (
+                              <p className="mt-0.5 text-[10px] text-[#94A3B8]">{row.note}</p>
+                            )}
+                          </td>
+                          <td className="px-3.5 py-2.5 text-right">
+                            {row.status === 'PENDING' ? (
+                              <div className="inline-flex flex-wrap justify-end gap-1.5">
+                                {canAssignPending ? (
+                                  <Button
+                                    size="sm"
+                                    onClick={() => openAssignModal(row)}
+                                    icon={<Tag className="h-3 w-3" />}
+                                  >
+                                    Gắn mã &amp; Nhập thông số
+                                  </Button>
+                                ) : (
+                                  <Badge variant="neutral">
+                                    <Lock className="h-3 w-3" />
+                                    Chỉ xem
+                                  </Badge>
+                                )}
+                                {isManagerOrAdmin && (
+                                  <Button
+                                    size="sm"
+                                    variant="danger"
+                                    onClick={() => {
+                                      setCancelTarget(row);
+                                      setCancelNote('');
+                                    }}
+                                    icon={<Ban className="h-3 w-3" />}
+                                  >
+                                    Hủy
+                                  </Button>
+                                )}
+                              </div>
+                            ) : (
+                              <span className="text-[11px] text-[#64748B]">
+                                {row.assigned_by ? `${row.assigned_by}` : 'Đã chốt'}
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
             </div>
-            <HorizontalScrollBar scrollContainerRef={pendingTableRef} label="Trượt ngang bảng chờ gắn mã" />
+            <HorizontalScrollBar
+              scrollContainerRef={pendingTableRef}
+              label="Trượt ngang bảng chờ gắn mã"
+            />
           </div>
 
           {/* Mobile Card View (<768px) */}
@@ -1274,8 +1744,12 @@ export function ApprovalsPage() {
                     <p className="font-medium text-[#F1F5F9]">
                       {p.ten_vat_tu || '—'} ({p.don_vi || '—'})
                     </p>
+                    {p.dac_diem_ky_thuat && (
+                      <p className="text-[11px] text-[#CBD5E1]">{p.dac_diem_ky_thuat}</p>
+                    )}
                     <p className="wms-tabular text-[11px] text-[#94A3B8]">
-                      Tồn H1: <strong className="text-[#3B82F6]">{formatOptionalQty(p.ton_kho_h1)}</strong>{' '}
+                      Tồn H1:{' '}
+                      <strong className="text-[#3B82F6]">{formatOptionalQty(p.ton_kho_h1)}</strong>{' '}
                       • Tồn H2:{' '}
                       <strong className="text-[#14B8A6]">{formatOptionalQty(p.ton_kho_h2)}</strong>
                     </p>
@@ -1287,7 +1761,7 @@ export function ApprovalsPage() {
                             onClick={() => openAssignModal(row)}
                             icon={<Tag className="h-3 w-3" />}
                           >
-                            Gắn mã &amp; Đẩy vào kho
+                            Gắn mã &amp; Nhập thông số
                           </Button>
                         )}
                         {isManagerOrAdmin && (
@@ -1313,94 +1787,141 @@ export function ApprovalsPage() {
       )}
 
       {/* ===================================================================== */}
-      {/* SUB-TAB 3: AUDIT LOGS                                                 */}
+      {/* SUB-TAB 3: SMART READ-ONLY AUDIT LOGS (BEFORE -> AFTER DIFF)          */}
       {/* ===================================================================== */}
       {tab === 'audit' && (
-        <div className="overflow-x-clip rounded-xl border border-[#1E2D4A] bg-[#111B2E]">
-          <div ref={auditTableRef} className="overflow-x-auto rounded-t-xl">
-            <table className="w-full text-left text-xs">
-            <thead className="border-b border-[#1E2D4A] bg-[#090F1C] text-[11px] uppercase text-[#94A3B8]">
-              <tr>
-                <th className="px-3.5 py-3">Người thao tác</th>
-                <th className="px-3.5 py-3">Thời điểm</th>
-                <th className="px-3.5 py-3">Phân hệ / Đối tượng</th>
-                <th className="px-3.5 py-3">Hành động</th>
-                <th className="px-3.5 py-3">Dữ liệu trước</th>
-                <th className="px-3.5 py-3">Dữ liệu sau</th>
-                <th className="px-3.5 py-3">Lý do</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#1E2D4A]/60">
-              {audits.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="px-4 py-10 text-center text-[#94A3B8]">
-                    {loading ? 'Đang tải nhật ký thao tác...' : 'Chưa có lịch sử thao tác nào.'}
-                  </td>
-                </tr>
-              ) : (
-                audits.map((a, idx) => (
-                  <tr
-                    key={a.id ?? a.audit_id ?? idx}
-                    className="align-top hover:bg-[#16223A]"
-                  >
-                    <td className="px-3.5 py-2.5">
-                      <p className="font-mono font-semibold text-[#F1F5F9]">{a.actor_username}</p>
-                      {a.actor_role && (
-                        <Badge variant="info" className="mt-1">
-                          {a.actor_role}
-                        </Badge>
-                      )}
-                    </td>
-                    <td className="wms-tabular whitespace-nowrap px-3.5 py-2.5 text-[#94A3B8]">
-                      {formatDateTime(a.created_at)}
-                    </td>
-                    <td className="px-3.5 py-2.5">
-                      <p className="font-mono text-[#3B82F6]">{a.entity_table}</p>
-                      <p className="font-mono text-[11px] text-[#94A3B8]">{a.entity_id || '—'}</p>
-                    </td>
-                    <td className="px-3.5 py-2.5">
-                      <Badge variant="purple">{a.action_code}</Badge>
-                    </td>
-                    <td className="px-3.5 py-2.5">
-                      {renderJsonBlock(a.before_data_json, 'text-[#94A3B8]')}
-                    </td>
-                    <td className="px-3.5 py-2.5">
-                      {renderJsonBlock(a.after_data_json, 'text-[#10B981]')}
-                    </td>
-                    <td className="px-3.5 py-2.5 text-[#F1F5F9]">{a.reason || '—'}</td>
+        <div className="space-y-3">
+          <AuditReadOnlyBanner />
+
+          <div className="overflow-x-clip rounded-xl border border-[#1E2D4A] bg-[#111B2E]">
+            <div ref={auditTableRef} className="overflow-x-auto rounded-t-xl">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-[#1E2D4A] bg-[#090F1C] text-[11px] uppercase text-[#94A3B8]">
+                  <tr>
+                    <th className="px-3.5 py-3">Thời điểm &amp; Người thực hiện</th>
+                    <th className="px-3.5 py-3">Đối tượng / Mã VT</th>
+                    <th className="px-3.5 py-3">Hành động</th>
+                    <th className="px-3.5 py-3">Chi tiết thay đổi (Trước → Sau)</th>
+                    <th className="px-3.5 py-3">Lý do / Ghi chú</th>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+                </thead>
+                <tbody className="divide-y divide-[#1E2D4A]/60">
+                  {audits.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="px-4 py-10 text-center text-[#94A3B8]">
+                        {loading ? 'Đang tải nhật ký thao tác...' : 'Chưa có lịch sử thao tác nào khớp bộ lọc.'}
+                      </td>
+                    </tr>
+                  ) : (
+                    audits.map((a, idx) => (
+                      <tr
+                        key={a.id ?? a.audit_id ?? idx}
+                        className="align-top hover:bg-[#16223A]/60"
+                      >
+                        <td className="whitespace-nowrap px-3.5 py-3">
+                          <p className="wms-tabular text-[11px] font-medium text-[#CBD5E1]">
+                            {formatDateTime(a.created_at)}
+                          </p>
+                          <div className="mt-1 flex items-center gap-1.5">
+                            <span className="font-mono text-xs font-semibold text-[#F1F5F9]">
+                              {a.actor_username}
+                            </span>
+                            {a.actor_role && <Badge variant="info">{a.actor_role}</Badge>}
+                          </div>
+                        </td>
+                        <td className="px-3.5 py-3">
+                          <p className="text-[11px] font-medium text-[#94A3B8]">
+                            {getAuditTableLabel(a.entity_table)}
+                          </p>
+                          {a.entity_id ? (
+                            a.entity_table === 'materials' ||
+                            a.entity_table === 'warehouse_h1_stock' ||
+                            a.entity_table === 'warehouse_h2_stock' ||
+                            a.entity_table === 'material_min_max' ? (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  navigate(`/catalog?q=${encodeURIComponent(a.entity_id!)}`)
+                                }
+                                className="mt-0.5 font-mono text-xs font-semibold text-[#60A5FA] hover:underline"
+                              >
+                                {a.entity_id}
+                              </button>
+                            ) : (
+                              <p className="mt-0.5 font-mono text-xs text-[#F1F5F9]">{a.entity_id}</p>
+                            )
+                          ) : (
+                            <span className="text-[#64748B]">—</span>
+                          )}
+                        </td>
+                        <td className="whitespace-nowrap px-3.5 py-3">
+                          {getAuditActionBadge(a.action_code)}
+                        </td>
+                        <td className="px-3.5 py-3">
+                          <AuditDiffCell audit={a} />
+                        </td>
+                        <td className="max-w-[220px] whitespace-pre-wrap break-words px-3.5 py-3 text-[#CBD5E1]">
+                          {a.reason || '—'}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+            <HorizontalScrollBar
+              scrollContainerRef={auditTableRef}
+              label="Trượt ngang Nhật ký thao tác"
+            />
           </div>
-          <HorizontalScrollBar scrollContainerRef={auditTableRef} label="Trượt ngang Nhật ký thao tác" />
         </div>
       )}
 
       {/* ===================================================================== */}
-      {/* MODAL 1: RESOLVE DUPLICATE GROUP (4 ACTIONS)                          */}
+      {/* MODAL 1: RESOLVE DUPLICATE GROUP WITH FULL PRE-FILLED FORM            */}
       {/* ===================================================================== */}
       <Modal
         open={Boolean(resolveGroupTarget)}
         onClose={() => setResolveGroupTarget(null)}
         title={
           resolveGroupTarget
-            ? `Xử lý gộp nhóm mã trùng: ${resolveGroupTarget.normalizedCode}`
+            ? `Gộp / Đồng bộ nhóm mã trùng: ${resolveGroupTarget.normalizedCode}`
             : ''
         }
-        subtitle="Chọn phương án gộp, tách mã mới hoặc bỏ qua cho các dòng đang chờ xử lý"
-        maxWidthClass="max-w-2xl"
+        subtitle="Chọn các dòng muốn gộp, rà soát thông tin đã điền sẵn (sửa nếu cần hoặc bấm Lưu ngay)"
+        maxWidthClass="max-w-4xl"
       >
         {resolveGroupTarget && (
           <form onSubmit={handleResolveGroupSubmit} className="space-y-4">
-            {/* Step 1: Select pending rows in group */}
+            {/* Step 1: Select pending rows */}
             <div className="space-y-1.5">
-              <p className="text-xs font-semibold text-[#F1F5F9]">
-                1. Chọn các dòng chờ xử lý áp dụng ({selectedQueueIds.length} /{' '}
-                {resolveGroupTarget.pendingRows.length} dòng)
-              </p>
-              <div className="max-h-44 space-y-1.5 overflow-y-auto rounded-lg border border-[#1E2D4A] bg-[#090F1C] p-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-semibold text-[#F1F5F9]">
+                  1. Chọn các dòng trùng muốn gộp ({selectedQueueIds.length} /{' '}
+                  {resolveGroupTarget.pendingRows.length} dòng)
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const allIds = resolveGroupTarget.pendingRows.map((r) => r.queue_id);
+                    const next = selectedQueueIds.length === allIds.length ? [] : allIds;
+                    setSelectedQueueIds(next);
+                    const nextPref = next[0] ?? null;
+                    setPreferredQueueId(nextPref);
+                    if (next.length > 0 && resolutionAction !== 'IGNORE') {
+                      setMergeDraft(
+                        buildMergeDraft(resolveGroupTarget, next, nextPref, resolutionAction),
+                      );
+                    }
+                  }}
+                  className="text-[11px] font-medium text-[#60A5FA] hover:underline"
+                >
+                  {selectedQueueIds.length === resolveGroupTarget.pendingRows.length
+                    ? 'Bỏ chọn tất cả'
+                    : 'Chọn tất cả dòng'}
+                </button>
+              </div>
+              <div className="max-h-40 space-y-1.5 overflow-y-auto rounded-lg border border-[#1E2D4A] bg-[#090F1C] p-2.5">
                 {resolveGroupTarget.pendingRows.map((row) => {
                   const p = parseRawPayload(row.raw_payload_json);
                   const checked = selectedQueueIds.includes(row.queue_id);
@@ -1417,7 +1938,7 @@ export function ApprovalsPage() {
                         <input
                           type="checkbox"
                           checked={checked}
-                          onChange={() => toggleQueueSelection(row.queue_id)}
+                          onChange={() => toggleModalQueueSelection(row.queue_id)}
                           className="h-3.5 w-3.5 accent-[#3B82F6]"
                         />
                         <span className="font-mono text-[11px] text-[#3B82F6]">
@@ -1438,27 +1959,25 @@ export function ApprovalsPage() {
               </div>
             </div>
 
-            {/* Step 2: Pick 1 of 4 resolution actions */}
+            {/* Step 2: Resolution Action */}
             <div className="space-y-1.5">
-              <p className="text-xs font-semibold text-[#F1F5F9]">
-                2. Chọn phương án xử lý
-              </p>
-              <div className="grid gap-2 sm:grid-cols-2">
+              <p className="text-xs font-semibold text-[#F1F5F9]">2. Chọn phương án xử lý</p>
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
                 {RESOLUTION_ACTIONS.map((opt) => {
                   const active = resolutionAction === opt.value;
                   return (
                     <button
                       key={opt.value}
                       type="button"
-                      onClick={() => setResolutionAction(opt.value)}
-                      className={`rounded-xl border p-3 text-left transition-all ${
+                      onClick={() => handleModalActionChange(opt.value)}
+                      className={`rounded-xl border p-2.5 text-left transition-all ${
                         active
                           ? `${opt.accent} ring-1 ring-[#3B82F6]`
                           : 'border-[#1E2D4A] bg-[#090F1C] hover:border-[#2A3F66]'
                       }`}
                     >
                       <p className="text-xs font-semibold text-[#F1F5F9]">{opt.title}</p>
-                      <p className="mt-1 text-[11px] leading-relaxed text-[#94A3B8]">
+                      <p className="mt-1 text-[10px] leading-relaxed text-[#94A3B8]">
                         {opt.description}
                       </p>
                     </button>
@@ -1467,18 +1986,14 @@ export function ApprovalsPage() {
               </div>
             </div>
 
-            {/* Conditional: preferred_queue_id */}
+            {/* Optional preferred row selector when >1 row selected */}
             {(resolutionAction === 'MERGE_OVERWRITE' || resolutionAction === 'MERGE_SUM') &&
-              selectedQueueIds.length > 0 && (
+              selectedQueueIds.length > 1 && (
                 <Select
-                  label={
-                    resolutionAction === 'MERGE_OVERWRITE'
-                      ? 'Dòng chuẩn để ghi đè *'
-                      : 'Dòng ưu tiên lấy thông tin định danh (tùy chọn)'
-                  }
+                  label="Dòng mẫu dùng để điền sẵn thông tin"
                   value={preferredQueueId ? String(preferredQueueId) : ''}
                   onChange={(e) =>
-                    setPreferredQueueId(e.target.value ? Number(e.target.value) : null)
+                    handleModalPreferredChange(e.target.value ? Number(e.target.value) : null)
                   }
                   options={resolveGroupTarget.pendingRows
                     .filter((r) => selectedQueueIds.includes(r.queue_id))
@@ -1486,13 +2001,13 @@ export function ApprovalsPage() {
                       const p = parseRawPayload(r.raw_payload_json);
                       return {
                         value: String(r.queue_id),
-                        label: `#${r.queue_id} • Dòng R${r.source_row_number} • ${p.ten_vat_tu || '—'} (${p.don_vi || '—'}) • H1:${formatOptionalQty(p.ton_kho_h1)} / H2:${formatOptionalQty(p.ton_kho_h2)}`,
+                        label: `#${r.queue_id} • R${r.source_row_number} • ${p.ten_vat_tu || '—'} • H1:${formatOptionalQty(p.ton_kho_h1)} / H2:${formatOptionalQty(p.ton_kho_h2)}`,
                       };
                     })}
                 />
               )}
 
-            {/* Conditional: target_ma_vat_tu */}
+            {/* New code input ONLY for ASSIGN_NEW_CODE */}
             {resolutionAction === 'ASSIGN_NEW_CODE' && (
               <Input
                 label="Mã vật tư mới chính thức *"
@@ -1503,82 +2018,139 @@ export function ApprovalsPage() {
               />
             )}
 
+            {/* Step 3: Full Pre-filled Material Form (Code locked on merge!) */}
+            {resolutionAction !== 'IGNORE' && (
+              <MaterialOverrideFields
+                mode="merge"
+                lockedCode={
+                  resolutionAction === 'ASSIGN_NEW_CODE'
+                    ? undefined
+                    : resolveGroupTarget.normalizedCode
+                }
+                draft={mergeDraft}
+                onChange={setMergeDraft}
+                validationError={mergeValidationError}
+              />
+            )}
+
             {/* Resolution note */}
             <Input
-              label="Ghi chú quyết định"
+              label="Ghi chú quyết định (lưu vào Nhật ký thao tác)"
               value={resolutionNote}
               onChange={(e) => setResolutionNote(e.target.value)}
-              placeholder="vd: Đã đối chiếu kiểm kê thực tế, cộng dồn tồn kho 2 vị trí..."
+              placeholder="vd: Đã đối chiếu kiểm kê thực tế và đồng bộ vào bộ nhớ..."
             />
 
-            <div className="flex justify-end gap-2 pt-2">
-              <Button variant="secondary" onClick={() => setResolveGroupTarget(null)}>
-                Hủy
-              </Button>
-              <Button
-                type="submit"
-                loading={resolvingGroup}
-                disabled={
-                  selectedQueueIds.length === 0 ||
-                  (resolutionAction === 'ASSIGN_NEW_CODE' && !targetMaVatTu.trim()) ||
-                  (resolutionAction === 'MERGE_OVERWRITE' && !preferredQueueId)
-                }
-                variant={resolutionAction === 'IGNORE' ? 'danger' : 'primary'}
-                icon={<GitMerge className="h-3.5 w-3.5" />}
-              >
-                Xác nhận: {resolutionActionLabel(resolutionAction)}
-              </Button>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#1E2D4A] pt-3">
+              <span className="text-[11px] text-[#94A3B8]">
+                {resolutionAction === 'IGNORE'
+                  ? 'Các dòng không tích sẽ giữ nguyên trạng thái Chờ xử lý.'
+                  : 'Không cần sửa thêm nếu thông số đã đúng — bấm Lưu là đẩy thẳng vào bộ nhớ & Hồ sơ Spare.'}
+              </span>
+              <div className="flex items-center gap-2">
+                <Button variant="secondary" onClick={() => setResolveGroupTarget(null)}>
+                  Hủy
+                </Button>
+                <Button
+                  type="submit"
+                  loading={resolvingGroup}
+                  disabled={
+                    selectedQueueIds.length === 0 ||
+                    Boolean(mergeValidationError) ||
+                    (resolutionAction === 'ASSIGN_NEW_CODE' && !targetMaVatTu.trim()) ||
+                    (resolutionAction === 'MERGE_OVERWRITE' && !preferredQueueId)
+                  }
+                  variant={resolutionAction === 'IGNORE' ? 'danger' : 'primary'}
+                  icon={<GitMerge className="h-3.5 w-3.5" />}
+                >
+                  Lưu &amp; {resolutionActionLabel(resolutionAction)}
+                </Button>
+              </div>
             </div>
           </form>
         )}
       </Modal>
 
       {/* ===================================================================== */}
-      {/* MODAL 2: ASSIGN PENDING CODE (ADMIN / MANAGER / STAFF)                */}
+      {/* MODAL 1B: BULK SYNC (SELECTED ROWS OR ALL PENDING)                    */}
+      {/* ===================================================================== */}
+      <Modal
+        open={Boolean(bulkModalMode)}
+        onClose={() => setBulkModalMode(null)}
+        title={
+          bulkModalMode === 'all'
+            ? `Đồng bộ TẤT CẢ mã trùng đang chờ (${dupPendingCount.toLocaleString('en-US')} dòng)`
+            : `Đồng bộ hàng loạt các dòng đã tích (${checkedQueueIds.length} dòng)`
+        }
+        subtitle="Hệ thống tự gom theo từng mã vật tư, cập nhật đầy đủ vào bộ nhớ + Hồ sơ Spare và ghi Nhật ký Trước/Sau"
+      >
+        <form onSubmit={handleBulkSyncSubmit} className="space-y-3.5">
+          <Select
+            label="Chọn phương án đồng bộ áp dụng *"
+            value={bulkAction}
+            onChange={(e) =>
+              setBulkAction(e.target.value as ResolveDuplicateBulkPayload['resolution_action'])
+            }
+            options={[
+              { value: 'MERGE_SUM', label: 'Gộp & Cộng dồn tồn kho H1/H2 theo từng mã' },
+              { value: 'MERGE_OVERWRITE', label: 'Gộp & Ghi đè thông tin theo dòng Excel mới' },
+              { value: 'IGNORE', label: 'Bỏ qua toàn bộ các dòng đã chọn' },
+            ]}
+          />
+
+          <Input
+            label="Ghi chú đồng bộ hàng loạt"
+            value={bulkNote}
+            onChange={(e) => setBulkNote(e.target.value)}
+            placeholder="vd: Đồng bộ toàn bộ danh mục Spare H2 sau kiểm tra..."
+          />
+
+          <div className="rounded-lg border border-[#3B82F6]/30 bg-[#3B82F6]/10 p-3 text-xs text-[#CBD5E1]">
+            Mỗi mã vật tư sau khi đồng bộ sẽ xuất hiện ngay trong <strong>Danh mục vật tư</strong>,{' '}
+            <strong>Tồn kho H1/H2</strong> và <strong>Hồ sơ Spare</strong>; toàn bộ thay đổi Trước → Sau đều được lưu lại tại Tab <strong>Nhật ký thao tác</strong>.
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="secondary" onClick={() => setBulkModalMode(null)}>
+              Hủy
+            </Button>
+            <Button
+              type="submit"
+              loading={resolvingBulk}
+              variant={bulkAction === 'IGNORE' ? 'danger' : 'primary'}
+              icon={<Layers className="h-3.5 w-3.5" />}
+            >
+              Xác nhận đồng bộ ngay
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* ===================================================================== */}
+      {/* MODAL 2: ASSIGN PENDING CODE WITH FULL FORM (ITEM 1)                  */}
       {/* ===================================================================== */}
       <Modal
         open={Boolean(assignTarget)}
         onClose={() => setAssignTarget(null)}
         title={
           assignTarget
-            ? `Gắn mã & Đẩy vào kho — Phiếu #${assignTarget.pending_id}`
+            ? `Gắn mã mới & Nhập thông số đầy đủ — Phiếu #${assignTarget.pending_id}`
             : ''
         }
         subtitle={
           assignTarget
-            ? `Dòng Excel ${assignTarget.source_row_number} • Đợt nhập #${assignTarget.batch_id}`
+            ? `Dòng Excel R${assignTarget.source_row_number} • ${assignTarget.batch_file_name || `Đợt nhập #${assignTarget.batch_id}`}`
             : ''
         }
+        maxWidthClass="max-w-4xl"
       >
-        {assignTarget && assignTargetParsed && (
-          <form onSubmit={handleAssignPendingSubmit} className="space-y-3">
-            <div className="space-y-1.5 rounded-lg border border-[#1E2D4A] bg-[#090F1C] p-3 text-xs">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-mono text-[#F59E0B]">
-                  Mã gốc Excel: {assignTarget.raw_ma_vat_tu?.trim() || '(Trống)'}
-                </span>
-                {issueTypeBadge(assignTarget.issue_type)}
-              </div>
-              <p className="font-semibold text-[#F1F5F9]">
-                {assignTargetParsed.ten_vat_tu || '—'}
-              </p>
-              <div className="grid grid-cols-3 gap-2 text-[11px] text-[#94A3B8]">
-                <div>
-                  ĐVT: <strong className="text-[#F1F5F9]">{assignTargetParsed.don_vi || '—'}</strong>
-                </div>
-                <div>
-                  Tồn H1:{' '}
-                  <strong className="wms-tabular text-[#3B82F6]">
-                    {formatOptionalQty(assignTargetParsed.ton_kho_h1)}
-                  </strong>
-                </div>
-                <div>
-                  Tồn H2:{' '}
-                  <strong className="wms-tabular text-[#14B8A6]">
-                    {formatOptionalQty(assignTargetParsed.ton_kho_h2)}
-                  </strong>
-                </div>
-              </div>
+        {assignTarget && (
+          <form onSubmit={handleAssignPendingSubmit} className="space-y-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#1E2D4A] bg-[#090F1C] px-3.5 py-2.5 text-xs">
+              <span className="font-mono text-[#F59E0B]">
+                Mã gốc Excel: {assignTarget.raw_ma_vat_tu?.trim() || '(Trống)'}
+              </span>
+              {issueTypeBadge(assignTarget.issue_type)}
             </div>
 
             <Input
@@ -1589,30 +2161,37 @@ export function ApprovalsPage() {
               required
             />
 
-            <Input
-              label="Ghi chú"
-              value={assignNote}
-              onChange={(e) => setAssignNote(e.target.value)}
-              placeholder="vd: Đã xác nhận mã chuẩn theo phòng kỹ thuật"
+            <MaterialOverrideFields
+              mode="assign"
+              draft={assignDraft}
+              onChange={setAssignDraft}
+              validationError={assignValidationError}
             />
 
-            <div className="rounded-lg border border-[#3B82F6]/30 bg-[#3B82F6]/10 p-2.5 text-[11px] text-[#CBD5E1]">
-              Nếu mã mới gắn đã tồn tại trong kho và có khác biệt Tên VT / ĐVT / Nhà SX, hệ thống sẽ tự động chuyển sang mục{' '}
-              <strong className="text-[#C084FC]">Xử lý mã trùng</strong> để Quản lý đối soát &amp; gộp.
-            </div>
+            <Input
+              label="Ghi chú khi gắn mã (lưu vào Nhật ký thao tác)"
+              value={assignNote}
+              onChange={(e) => setAssignNote(e.target.value)}
+              placeholder="vd: Đã xác nhận mã chuẩn, nhập kho thực tế và định mức Min/Max..."
+            />
 
-            <div className="flex justify-end gap-2 pt-2">
-              <Button variant="secondary" onClick={() => setAssignTarget(null)}>
-                Đóng
-              </Button>
-              <Button
-                type="submit"
-                loading={assigning}
-                disabled={!assignedMaVatTu.trim()}
-                icon={<Tag className="h-3.5 w-3.5" />}
-              >
-                Gắn mã &amp; Đẩy vào kho
-              </Button>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#1E2D4A] pt-3">
+              <span className="text-[11px] text-[#94A3B8]">
+                Số lượng thực tế nhập sẽ đẩy thẳng vào tồn kho H1/H2 trong bộ nhớ dữ liệu.
+              </span>
+              <div className="flex items-center gap-2">
+                <Button variant="secondary" onClick={() => setAssignTarget(null)}>
+                  Đóng
+                </Button>
+                <Button
+                  type="submit"
+                  loading={assigning}
+                  disabled={!assignedMaVatTu.trim() || Boolean(assignValidationError)}
+                  icon={<Tag className="h-3.5 w-3.5" />}
+                >
+                  Gắn mã &amp; Lưu vào kho
+                </Button>
+              </div>
             </div>
           </form>
         )}
@@ -1625,19 +2204,18 @@ export function ApprovalsPage() {
         open={Boolean(cancelTarget)}
         onClose={() => setCancelTarget(null)}
         title={
-          cancelTarget
-            ? `Hủy vật tư chờ gắn mã #${cancelTarget.pending_id}`
-            : ''
+          cancelTarget ? `Hủy vật tư chờ gắn mã #${cancelTarget.pending_id}` : ''
         }
         subtitle={
           cancelTarget
-            ? `Dòng Excel ${cancelTarget.source_row_number} • Đợt nhập #${cancelTarget.batch_id}`
+            ? `Dòng Excel R${cancelTarget.source_row_number} • Đợt nhập #${cancelTarget.batch_id}`
             : ''
         }
       >
         <form onSubmit={handleCancelPendingSubmit} className="space-y-3">
           <p className="text-xs text-[#94A3B8]">
-            Dòng dữ liệu này sẽ được chuyển sang trạng thái <strong className="text-[#F1F5F9]">Đã hủy</strong> và không đẩy vào danh mục vật tư.
+            Dòng dữ liệu này sẽ được chuyển sang trạng thái{' '}
+            <strong className="text-[#F1F5F9]">Đã hủy</strong> và không đẩy vào danh mục vật tư.
           </p>
           <Input
             label="Lý do hủy"

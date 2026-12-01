@@ -162,7 +162,39 @@ public sealed record ExistingMaterialSnapshot(
     string MaVatTu,
     string TenVatTu,
     string DonVi,
-    string? NhaSanXuat);
+    string? NhaSanXuat,
+    string? DacDiemKyThuat = null,
+    decimal? TonKhoH1 = null,
+    decimal? TonKhoH2 = null,
+    decimal? MinQty = null,
+    decimal? MaxQty = null,
+    string? H1ViTri = null,
+    string? H2ViTri = null,
+    string? H1NguoiDat = null,
+    string? H2NguoiDat = null,
+    string? H1MucDich = null,
+    string? H2MucDich = null,
+    string? DanhSachXuong = null,
+    bool HasH1Profile = false,
+    bool HasH2Profile = false);
+
+public sealed record MaterialUpsertOverrideDto(
+    string? TenVatTu = null,
+    string? DacDiemKyThuat = null,
+    string? NhaSanXuat = null,
+    string? DonVi = null,
+    string? TongThietBiSuDung = null,
+    decimal? MinQty = null,
+    decimal? MaxQty = null,
+    decimal? TonKhoH1 = null,
+    decimal? TonKhoH2 = null,
+    string? TargetPlant = null,
+    string? NguoiDat = null,
+    string? MucDich = null,
+    string? ViTri = null,
+    string? XuongSuDung = null,
+    short? MucDoUuTien = null,
+    string? GhiChu = null);
 
 public sealed record ClassifiedDuplicateRow(
     ParsedExcelRow Row,
@@ -224,14 +256,25 @@ public sealed record DuplicateMaterialQueueDto(
     string? ResolutionNote,
     string? ResolvedBy,
     DateTimeOffset? ResolvedAt,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    string? BatchFileName = null,
+    string? BatchSourceType = null,
+    int GroupTotalCount = 1,
+    int GroupPendingCount = 0);
 
 public sealed record ResolveDuplicateGroupRequest(
     IReadOnlyList<long> QueueIds,
     string ResolutionAction,
     string? TargetMaVatTu,
     string? ResolutionNote,
-    long? PreferredQueueId);
+    long? PreferredQueueId,
+    MaterialUpsertOverrideDto? OverrideData = null);
+
+public sealed record ResolveDuplicateBulkRequest(
+    IReadOnlyList<long>? QueueIds,
+    string ResolutionAction,
+    string? ResolutionNote = null,
+    bool ApplyAllPending = false);
 
 public sealed record PendingCodeMaterialDto(
     long PendingId,
@@ -245,11 +288,14 @@ public sealed record PendingCodeMaterialDto(
     string? AssignedBy,
     string? Note,
     DateTimeOffset? AssignedAt,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    string? BatchFileName = null,
+    string? BatchSourceType = null);
 
 public sealed record AssignPendingCodeRequest(
     string AssignedMaVatTu,
-    string? Note);
+    string? Note,
+    MaterialUpsertOverrideDto? OverrideData = null);
 
 public sealed record CancelPendingCodeRequest(
     string? Note);

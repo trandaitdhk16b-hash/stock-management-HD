@@ -29,6 +29,8 @@ import type {
   PurchaseOrderPreviewResponse,
   PurchaseOrderPurpose,
   ResetCoreDataResponse,
+  ResolveDuplicateBulkPayload,
+  ResolveDuplicateBulkResponse,
   ResolveDuplicateGroupPayload,
   ScanBelowMinPayload,
   ScanBelowMinResponse,
@@ -479,8 +481,17 @@ export const wmsApi = {
     };
   },
 
-  resolveDuplicateGroup(payload: ResolveDuplicateGroupPayload): Promise<unknown> {
+  resolveDuplicateGroup(
+    payload: ResolveDuplicateGroupPayload,
+  ): Promise<{ resolved_count: number; resolution_action: string; target_ma_vat_tu: string | null }> {
     return apiRequest('/api/v1/duplicates/resolve-group', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  resolveDuplicateBulk(payload: ResolveDuplicateBulkPayload): Promise<ResolveDuplicateBulkResponse> {
+    return apiRequest<ResolveDuplicateBulkResponse>('/api/v1/duplicates/resolve-bulk', {
       method: 'POST',
       body: JSON.stringify(payload),
     });

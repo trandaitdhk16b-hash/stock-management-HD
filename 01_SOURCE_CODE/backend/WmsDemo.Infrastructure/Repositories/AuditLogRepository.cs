@@ -36,6 +36,8 @@ public sealed class AuditLogRepository(IDbConnectionFactory dbFactory)
                     OR a.action_code ILIKE @q
                     OR COALESCE(a.reason, '') ILIKE @q
                     OR u.username ILIKE @q
+                    OR COALESCE(a.before_data_json::text, '') ILIKE @q
+                    OR COALESCE(a.after_data_json::text, '') ILIKE @q
                 )
                 """);
             parameters.Add(("q", $"%{q.Trim()}%"));
