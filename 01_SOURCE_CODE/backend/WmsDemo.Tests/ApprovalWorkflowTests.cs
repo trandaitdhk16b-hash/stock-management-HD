@@ -1,10 +1,55 @@
 using WmsDemo.Core.Domain;
+using WmsDemo.Core.Engine;
 using WmsDemo.Infrastructure.Repositories;
 
 namespace WmsDemo.Tests;
 
 public sealed class ApprovalWorkflowTests
 {
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("", null)]
+    [InlineData("ALL", null)]
+    [InlineData("H1", "H1")]
+    [InlineData("h1", "H1")]
+    [InlineData("HTMV1", "H1")]
+    [InlineData("H2", "H2")]
+    [InlineData("HTMV2", "H2")]
+    public void WarehouseScopeFilter_Normalize_MapsExpectedPlant(string? input, string? expected)
+    {
+        Assert.Equal(expected, WarehouseScopeFilter.Normalize(input));
+    }
+
+    [Fact]
+    public void WarehouseScopeFilter_BuildPredicates_ReturnStrictPlantConditions()
+    {
+        Assert.Null(WarehouseScopeFilter.BuildMaterialScopeSql("ALL"));
+        string? h1Sql = WarehouseScopeFilter.BuildMaterialScopeSql("H1");
+        string? h2Sql = WarehouseScopeFilter.BuildMaterialScopeSql("H2");
+
+        Assert.NotNull(h1Sql);
+        Assert.Contains("plant_code = 'H1'", h1Sql);
+        Assert.Contains("h1.ton_kho_h1", h1Sql);
+        Assert.DoesNotContain("h2.ton_kho_h2", h1Sql);
+
+        Assert.NotNull(h2Sql);
+        Assert.Contains("plant_code = 'H2'", h2Sql);
+        Assert.Contains("h2.ton_kho_h2", h2Sql);
+        Assert.DoesNotContain("h1.ton_kho_h1", h2Sql);
+    }
+
+    [Fact]
+    public void DailyTasks_ComputeScheduleStatus_ClassifiesAllFourStatesAccurately()
+    {
+        var now = new DateTimeOffset(2026, 12, 1, 15, 0, 0, TimeSpan.FromHours(7));
+        var deadline = new DateTimeOffset(2026, 12, 1, 17, 0, 0, TimeSpan.FromHours(7));
+        var pastDeadline = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.FromHours(7));
+
+        Assert.Equal("IN_PROGRESS", DailyTasksRepository.ComputeScheduleStatus("IN_PROGRESS", deadline, null, now));
+        Assert.Equal("OVERDUE", DailyTasksRepository.ComputeScheduleStatus("IN_PROGRESS", pastDeadline, null, now));
+        Assert.Equal("ON_TIME", DailyTasksRepository.ComputeScheduleStatus("COMPLETED", deadline, now, now));
+        Assert.Equal("COMPLETED_LATE", DailyTasksRepository.ComputeScheduleStatus("COMPLETED", pastDeadline, now, now));
+    }
     [Theory]
     [InlineData("SPARE_H1", "any.xlsx", "H1")]
     [InlineData("SPARE_H2", "any.xlsx", "H2")]

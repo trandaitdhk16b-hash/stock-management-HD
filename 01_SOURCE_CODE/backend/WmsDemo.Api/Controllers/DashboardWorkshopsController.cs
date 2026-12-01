@@ -13,7 +13,7 @@ namespace WmsDemo.Api.Controllers;
 public sealed class DashboardWorkshopsController(SparePartsRepository repo) : ControllerBase
 {
     [HttpGet("dashboard/summary")]
-    public async Task<IActionResult> GetDashboardSummary(CancellationToken ct)
+    public async Task<IActionResult> GetDashboardSummary([FromQuery] string? warehouse, CancellationToken ct)
     {
         CallerIdentity? caller = User.ToCallerIdentity();
         if (caller is null)
@@ -21,7 +21,7 @@ public sealed class DashboardWorkshopsController(SparePartsRepository repo) : Co
             return Unauthorized(new ApiErrorResponse(ErrorCodes.ErrUnauthorized, "Token không hợp lệ."));
         }
 
-        DashboardSummaryDto summary = await repo.GetDashboardSummaryAsync(ct);
+        DashboardSummaryDto summary = await repo.GetDashboardSummaryAsync(ct, warehouse);
         return Ok(summary);
     }
 

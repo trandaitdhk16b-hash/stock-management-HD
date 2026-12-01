@@ -372,7 +372,13 @@ const EMPTY_DRAFT: MaterialFormDraft = {
 export function ApprovalsPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { user, isManagerOrAdmin, refreshDashboardSummary } = useAuth();
+  const {
+    user,
+    isManagerOrAdmin,
+    selectedWarehouse,
+    globalRefreshNonce,
+    refreshDashboardSummary,
+  } = useAuth();
   const { pushToast } = useToast();
 
   const canAssignPending =
@@ -477,6 +483,7 @@ export function ApprovalsPage() {
               status: dupStatusFilter === 'ALL' ? undefined : dupStatusFilter,
               conflict_type: conflictTypeFilter === 'ALL' ? undefined : conflictTypeFilter,
               q: debouncedQ || undefined,
+              warehouse: selectedWarehouse,
             },
             controller.signal,
           );
@@ -491,6 +498,7 @@ export function ApprovalsPage() {
               status: pendingStatusFilter === 'ALL' ? undefined : pendingStatusFilter,
               issue_type: issueTypeFilter === 'ALL' ? undefined : issueTypeFilter,
               q: debouncedQ || undefined,
+              warehouse: selectedWarehouse,
             },
             controller.signal,
           );
@@ -502,6 +510,7 @@ export function ApprovalsPage() {
           const res = await wmsApi.getAuditLogs({
             action: actionFilter.trim() || undefined,
             q: debouncedQ || undefined,
+            warehouse: selectedWarehouse,
             page: 1,
             page_size: 100,
           });
@@ -513,7 +522,7 @@ export function ApprovalsPage() {
         pushToast(
           'error',
           tab === 'duplicates'
-            ? 'Không tải được hàng đợi xử lý mã trùng'
+            ? 'Không tải được hàng đợi đối soát mã trùng'
             : tab === 'pending-codes'
               ? 'Không tải được danh sách vật tư chờ gắn mã'
               : 'Không tải được nhật ký thao tác',
@@ -539,7 +548,9 @@ export function ApprovalsPage() {
     issueTypeFilter,
     actionFilter,
     debouncedQ,
+    selectedWarehouse,
     reloadNonce,
+    globalRefreshNonce,
     pushToast,
   ]);
 
@@ -902,14 +913,25 @@ export function ApprovalsPage() {
   const issueTypeBadge = (issueType: PendingCodeMaterialDto['issue_type']) => {
     switch (issueType) {
       case 'PLACEHOLDER_CODE':
-        return <Badge variant="warning">Mã mới / Chờ cấp</Badge>;
+        return <Badge variant="warning">Chờ cấp mã mới</Badge>;
       case 'EMPTY_CODE':
-        return <Badge variant="danger">Ô mã trống</Badge>;
+        return <Badge variant="danger">Chưa có mã</Badge>;
       case 'AMBIGUOUS_CODE':
-        return <Badge variant="purple">Mã chưa rõ ràng</Badge>;
+        return <Badge variant="purple">Mã chưa chuẩn</Badge>;
       default:
         return <Badge variant="neutral">{issueType}</Badge>;
     }
+  };
+
+  const renderStagingPlantBadge = (
+    sourceType?: string | null,
+    fileName?: string | null,
+    existing?: ExistingMaterialSnapshot | null,
+  ) => {
+    const scope = inferPlantFromBatchMeta(sourceType, fileName, existing);
+    if (scope === 'BOTH') return <Badge variant="purple">Kho H1 &amp; H2</Badge>;
+    if (scope === 'H2') return <Badge variant="teal">Kho H2</Badge>;
+    return <Badge variant="info">Kho H1</Badge>;
   };
 
   return (
@@ -1012,7 +1034,11 @@ export function ApprovalsPage() {
           variant="ghost"
           className="shrink-0"
           loading={loading}
-          onClick={() => setReloadNonce((n) => n + 1)}
+          onClick={() => {
+            setReloadNonce((n) => n + 1);
+            void refreshDashboardSummary();
+            pushToast('info', 'Đã làm mới dữ liệu đối soát & nhật ký');
+          }}
           icon={<RefreshCw className="h-3.5 w-3.5" />}
         >
           Làm mới
@@ -1097,10 +1123,10 @@ export function ApprovalsPage() {
                 value={issueTypeFilter}
                 onChange={(e) => setIssueTypeFilter(e.target.value)}
                 options={[
-                  { value: 'ALL', label: 'Loại lỗi: Tất cả' },
-                  { value: 'PLACEHOLDER_CODE', label: 'Mã mới / Chờ cấp' },
-                  { value: 'EMPTY_CODE', label: 'Ô mã trống' },
-                  { value: 'AMBIGUOUS_CODE', label: 'Mã chưa rõ ràng' },
+                  { value: 'ALL', label: 'Tình trạng mã: Tất cả' },
+                  { value: 'PLACEHOLDER_CODE', label: 'Chờ cấp mã mới' },
+                  { value: 'EMPTY_CODE', label: 'Chưa có mã vật tư' },
+                  { value: 'AMBIGUOUS_CODE', label: 'Mã chưa chuẩn / cần rà soát' },
                 ]}
               />
             </div>
@@ -1223,18 +1249,20 @@ export function ApprovalsPage() {
                       {group.hasDuplicateInFile && (
                         <Badge variant="warning" className="border-[#EF4444]/40 text-[#F59E0B]">
                           <AlertTriangle className="h-3 w-3 text-[#EF4444]" />
-                          Trùng trong file
+                          Trùng lặp nhiều mục
                         </Badge>
                       )}
                       {group.hasConflictWithDb && (
                         <Badge variant="purple">
                           <Database className="h-3 w-3" />
-                          Khác thông tin hiện có
+                          Khác thông tin đang lưu
                         </Badge>
                       )}
-                      <span className="font-mono text-[11px] text-[#64748B]">
-                        Nguồn: {group.batchFiles.length > 0 ? group.batchFiles.join(', ') : group.batchIds.map((id) => `#${id}`).join(', ')}
-                      </span>
+                      {renderStagingPlantBadge(
+                        group.rows[0]?.batch_source_type,
+                        group.rows[0]?.batch_file_name,
+                        existing,
+                      )}
                     </div>
 
                     <div className="flex shrink-0 items-center gap-2">
@@ -1321,10 +1349,10 @@ export function ApprovalsPage() {
                         <div className="rounded-lg border border-[#A855F7]/35 bg-[#090F1C] p-3 text-xs">
                           <div className="mb-1.5 flex items-center justify-between gap-2">
                             <span className="font-semibold text-[#C084FC]">
-                              Dòng trùng mới tải lên (Dòng R{group.rows[0]?.source_row_number})
+                              Dữ liệu đối soát mới tiếp nhận
                             </span>
                             <span className="font-mono text-[11px] text-[#F59E0B]">
-                              {group.rows[0]?.raw_ma_vat_tu}
+                              {group.rows[0]?.normalized_ma_vat_tu || group.rows[0]?.raw_ma_vat_tu}
                             </span>
                           </div>
                           <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px]">
@@ -1396,8 +1424,9 @@ export function ApprovalsPage() {
                               )}
                             </th>
                           )}
-                          <th className="px-3.5 py-2">Mã phiếu / Dòng</th>
-                          <th className="px-3.5 py-2">Mã gốc Excel</th>
+                          <th className="w-12 px-3 py-2 text-center">STT</th>
+                          <th className="px-3.5 py-2">Phạm vi kho</th>
+                          <th className="px-3.5 py-2">Mã vật tư đối soát</th>
                           <th className="px-3.5 py-2">Tên vật tư &amp; Thông số KT</th>
                           <th className="px-3.5 py-2">ĐVT</th>
                           <th className="px-3.5 py-2">Nhà SX</th>
@@ -1408,7 +1437,7 @@ export function ApprovalsPage() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[#1E2D4A]/60">
-                        {group.rows.map((row) => {
+                        {group.rows.map((row, rowIdx) => {
                           const p = parseRawPayload(row.raw_payload_json);
                           const isPending = row.resolution_status === 'PENDING';
                           const isChecked = checkedQueueIds.includes(row.queue_id);
@@ -1440,19 +1469,14 @@ export function ApprovalsPage() {
                                   )}
                                 </td>
                               )}
-                              <td className="wms-tabular whitespace-nowrap px-3.5 py-2.5">
-                                <span className="font-mono text-[#64748B]">#{row.queue_id}</span>
-                                <span className="ml-1.5 rounded bg-[#090F1C] px-1.5 py-0.5 font-mono text-[10px] text-[#3B82F6]">
-                                  R{row.source_row_number}
-                                </span>
-                                {row.batch_file_name && (
-                                  <p className="mt-0.5 max-w-[140px] truncate text-[10px] text-[#64748B]" title={row.batch_file_name}>
-                                    {row.batch_file_name}
-                                  </p>
-                                )}
+                              <td className="wms-tabular px-3 py-2.5 text-center text-[#94A3B8]">
+                                {rowIdx + 1}
                               </td>
-                              <td className="px-3.5 py-2.5 font-mono text-[11px] text-[#F1F5F9]">
-                                {row.raw_ma_vat_tu}
+                              <td className="whitespace-nowrap px-3.5 py-2.5">
+                                {renderStagingPlantBadge(row.batch_source_type, row.batch_file_name, existing)}
+                              </td>
+                              <td className="px-3.5 py-2.5 font-mono text-[11px] font-semibold text-[#F1F5F9]">
+                                {row.normalized_ma_vat_tu || row.raw_ma_vat_tu}
                               </td>
                               <td className="max-w-[300px] px-3.5 py-2.5">
                                 <p
@@ -1575,10 +1599,12 @@ export function ApprovalsPage() {
               <table className="w-full text-left text-xs">
                 <thead className="border-b border-[#1E2D4A] bg-[#090F1C] text-[11px] uppercase text-[#94A3B8]">
                   <tr>
-                    <th className="px-3.5 py-3">ID / Dòng / Nguồn</th>
-                    <th className="px-3.5 py-3">Mã gốc Excel</th>
-                    <th className="px-3.5 py-3">Loại lỗi</th>
+                    <th className="w-12 px-3 py-3 text-center">STT</th>
+                    <th className="px-3.5 py-3">Phạm vi kho</th>
+                    <th className="px-3.5 py-3">Tình trạng mã</th>
                     <th className="px-3.5 py-3">Tên vật tư &amp; Thông số kỹ thuật</th>
+                    <th className="px-3.5 py-3">ĐVT</th>
+                    <th className="px-3.5 py-3">Nhà SX</th>
                     <th className="px-3.5 py-3 text-right">Tồn H1</th>
                     <th className="px-3.5 py-3 text-right">Tồn H2</th>
                     <th className="px-3.5 py-3">Trạng thái</th>
@@ -1588,45 +1614,27 @@ export function ApprovalsPage() {
                 <tbody className="divide-y divide-[#1E2D4A]/60">
                   {pendingCodes.length === 0 ? (
                     <tr>
-                      <td colSpan={8} className="px-4 py-10 text-center text-[#94A3B8]">
+                      <td colSpan={10} className="px-4 py-10 text-center text-[#94A3B8]">
                         {loading
                           ? 'Đang tải danh sách vật tư chờ gắn mã...'
                           : 'Không có vật tư chờ gắn mã nào khớp bộ lọc.'}
                       </td>
                     </tr>
                   ) : (
-                    pendingCodes.map((row) => {
+                    pendingCodes.map((row, idx) => {
                       const p = parseRawPayload(row.raw_payload_json);
-                      const hasRawCode = Boolean(row.raw_ma_vat_tu && row.raw_ma_vat_tu.trim());
                       return (
                         <tr key={row.pending_id} className="hover:bg-[#16223A]">
-                          <td className="wms-tabular whitespace-nowrap px-3.5 py-2.5">
-                            <span className="font-mono text-[#64748B]">#{row.pending_id}</span>
-                            <div className="mt-0.5 flex items-center gap-1.5">
-                              <span className="rounded bg-[#090F1C] px-1.5 py-0.5 font-mono text-[10px] text-[#3B82F6]">
-                                R{row.source_row_number}
-                              </span>
-                              <span className="font-mono text-[10px] text-[#64748B]">
-                                {row.batch_file_name || `B#${row.batch_id}`}
-                              </span>
-                            </div>
+                          <td className="wms-tabular px-3 py-2.5 text-center text-[#94A3B8]">
+                            {idx + 1}
                           </td>
-                          <td className="max-w-[200px] px-3.5 py-2.5">
-                            {hasRawCode ? (
-                              <span
-                                className="inline-block max-w-[190px] truncate rounded border border-[#F59E0B]/35 bg-[#F59E0B]/10 px-2 py-0.5 font-mono text-[11px] font-medium text-[#F59E0B]"
-                                title={row.raw_ma_vat_tu ?? ''}
-                              >
-                                {row.raw_ma_vat_tu}
-                              </span>
-                            ) : (
-                              <span className="inline-block rounded border border-[#EF4444]/35 bg-[#EF4444]/10 px-2 py-0.5 font-mono text-[11px] italic text-[#EF4444]">
-                                (Trống)
-                              </span>
-                            )}
+                          <td className="whitespace-nowrap px-3.5 py-2.5">
+                            {renderStagingPlantBadge(row.batch_source_type, row.batch_file_name, null)}
                           </td>
-                          <td className="px-3.5 py-2.5">{issueTypeBadge(row.issue_type)}</td>
-                          <td className="max-w-[320px] px-3.5 py-2.5">
+                          <td className="whitespace-nowrap px-3.5 py-2.5">
+                            {issueTypeBadge(row.issue_type)}
+                          </td>
+                          <td className="max-w-[340px] px-3.5 py-2.5">
                             <p className="whitespace-pre-wrap break-words font-medium text-[#F1F5F9]">
                               {p.ten_vat_tu || '—'}
                             </p>
@@ -1635,11 +1643,17 @@ export function ApprovalsPage() {
                                 {p.dac_diem_ky_thuat}
                               </p>
                             )}
-                            <p className="mt-0.5 text-[11px] text-[#94A3B8]">
-                              ĐVT: {p.don_vi || '—'}
-                              {p.nha_san_xuat ? ` • ${p.nha_san_xuat}` : ''}
-                              {p.xuong_su_dung ? ` • Xưởng: ${p.xuong_su_dung}` : ''}
-                            </p>
+                            {p.xuong_su_dung && (
+                              <p className="mt-0.5 text-[11px] text-[#94A3B8]">
+                                Xưởng sử dụng: {p.xuong_su_dung}
+                              </p>
+                            )}
+                          </td>
+                          <td className="whitespace-nowrap px-3.5 py-2.5 text-[#CBD5E1]">
+                            {p.don_vi || '—'}
+                          </td>
+                          <td className="whitespace-nowrap px-3.5 py-2.5 text-[#94A3B8]">
+                            {p.nha_san_xuat || '—'}
                           </td>
                           <td className="wms-tabular px-3.5 py-2.5 text-right font-semibold text-[#3B82F6]">
                             {formatOptionalQty(p.ton_kho_h1)}
@@ -1723,24 +1737,22 @@ export function ApprovalsPage() {
                 {loading ? 'Đang tải...' : 'Không có vật tư chờ gắn mã.'}
               </div>
             ) : (
-              pendingCodes.map((row) => {
+              pendingCodes.map((row, idx) => {
                 const p = parseRawPayload(row.raw_payload_json);
                 return (
                   <div key={row.pending_id} className="space-y-2 p-3.5 text-xs">
                     <div className="flex items-start justify-between gap-2">
-                      <div className="space-y-1">
-                        <span className="font-mono text-[11px] text-[#3B82F6]">
-                          #{row.pending_id} • Dòng R{row.source_row_number}
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="wms-tabular text-[11px] font-semibold text-[#94A3B8]">
+                          #{idx + 1}
                         </span>
-                        <div>{issueTypeBadge(row.issue_type)}</div>
+                        {renderStagingPlantBadge(row.batch_source_type, row.batch_file_name, null)}
+                        {issueTypeBadge(row.issue_type)}
                       </div>
                       <Badge variant={pendingStatusVariant(row.status)}>
                         {pendingStatusLabel(row.status)}
                       </Badge>
                     </div>
-                    <p className="font-mono text-[11px] text-[#F59E0B]">
-                      Mã gốc: {row.raw_ma_vat_tu?.trim() || '(Trống)'}
-                    </p>
                     <p className="font-medium text-[#F1F5F9]">
                       {p.ten_vat_tu || '—'} ({p.don_vi || '—'})
                     </p>
@@ -2132,24 +2144,21 @@ export function ApprovalsPage() {
       <Modal
         open={Boolean(assignTarget)}
         onClose={() => setAssignTarget(null)}
-        title={
-          assignTarget
-            ? `Gắn mã mới & Nhập thông số đầy đủ — Phiếu #${assignTarget.pending_id}`
-            : ''
-        }
-        subtitle={
-          assignTarget
-            ? `Dòng Excel R${assignTarget.source_row_number} • ${assignTarget.batch_file_name || `Đợt nhập #${assignTarget.batch_id}`}`
-            : ''
-        }
+        title="Gắn mã vật tư chính thức & Nhập thông số kho"
+        subtitle="Hoàn thiện thông số kỹ thuật, định mức Min/Max, số lượng thực tế nhập và lưu vào danh mục kho"
         maxWidthClass="max-w-4xl"
       >
         {assignTarget && (
           <form onSubmit={handleAssignPendingSubmit} className="space-y-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#1E2D4A] bg-[#090F1C] px-3.5 py-2.5 text-xs">
-              <span className="font-mono text-[#F59E0B]">
-                Mã gốc Excel: {assignTarget.raw_ma_vat_tu?.trim() || '(Trống)'}
-              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[#94A3B8]">Phạm vi kho tiếp nhận:</span>
+                {renderStagingPlantBadge(
+                  assignTarget.batch_source_type,
+                  assignTarget.batch_file_name,
+                  null,
+                )}
+              </div>
               {issueTypeBadge(assignTarget.issue_type)}
             </div>
 
@@ -2203,14 +2212,8 @@ export function ApprovalsPage() {
       <Modal
         open={Boolean(cancelTarget)}
         onClose={() => setCancelTarget(null)}
-        title={
-          cancelTarget ? `Hủy vật tư chờ gắn mã #${cancelTarget.pending_id}` : ''
-        }
-        subtitle={
-          cancelTarget
-            ? `Dòng Excel R${cancelTarget.source_row_number} • Đợt nhập #${cancelTarget.batch_id}`
-            : ''
-        }
+        title="Hủy vật tư chờ gắn mã"
+        subtitle="Vật tư sẽ chuyển sang trạng thái Đã hủy và không lưu vào danh mục kho"
       >
         <form onSubmit={handleCancelPendingSubmit} className="space-y-3">
           <p className="text-xs text-[#94A3B8]">

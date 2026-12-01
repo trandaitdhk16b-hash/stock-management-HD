@@ -17,6 +17,7 @@ public sealed class AuditLogsController(AuditLogRepository auditRepo) : Controll
         [FromQuery] string? q,
         [FromQuery] int page = 1,
         [FromQuery(Name = "page_size")] int pageSize = 50,
+        [FromQuery] string? warehouse = null,
         CancellationToken ct = default)
     {
         CallerIdentity? caller = User.ToCallerIdentity();
@@ -27,7 +28,7 @@ public sealed class AuditLogsController(AuditLogRepository auditRepo) : Controll
 
         int safePage = Math.Max(1, page);
         int safeSize = Math.Clamp(pageSize, 1, 200);
-        var (total, items) = await auditRepo.GetAuditLogsAsync(action, q, safePage, safeSize, ct);
+        var (total, items) = await auditRepo.GetAuditLogsAsync(action, q, safePage, safeSize, ct, warehouse);
         return Ok(new { total, page = safePage, page_size = safeSize, items });
     }
 }

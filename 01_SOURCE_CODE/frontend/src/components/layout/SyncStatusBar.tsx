@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
   CopyCheck,
+  Factory,
   RefreshCw,
   ShoppingCart,
   Tag,
@@ -13,7 +14,14 @@ import { Button } from '../ui/Button';
 
 export function SyncStatusBar() {
   const navigate = useNavigate();
-  const { dashboardSummary, summaryError, refreshDashboardSummary } = useAuth();
+  const {
+    dashboardSummary,
+    summaryError,
+    selectedWarehouse,
+    refreshingGlobal,
+    lastRefreshedAt,
+    triggerGlobalRefresh,
+  } = useAuth();
 
   const belowMin = dashboardSummary?.below_min_count ?? 0;
   const pendingDuplicates = dashboardSummary?.pending_duplicates_count ?? 0;
@@ -24,11 +32,23 @@ export function SyncStatusBar() {
     <div className="border-b border-[#1E2D4A] bg-[#0B1220] px-3 py-2 text-xs md:px-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
+          {selectedWarehouse !== 'ALL' && (
+            <Badge
+              variant={selectedWarehouse === 'H1' ? 'info' : 'success'}
+              title={`Đang lọc dữ liệu theo Kho ${selectedWarehouse} (bao gồm vật tư dùng chung H1 & H2)`}
+            >
+              <Factory className="h-3 w-3" />
+              <span>
+                Phạm vi: Kho {selectedWarehouse} (+ dùng chung H1 &amp; H2)
+              </span>
+            </Badge>
+          )}
+
           <button
             type="button"
             onClick={() => navigate('/inventory?below_min=true')}
             className="inline-flex items-center transition-opacity hover:opacity-85"
-            title="Xem danh sách vật tư dưới ngưỡng Min"
+            title="Xem danh sách vật tư dưới ngưỡng định mức tối thiểu (Min)"
           >
             <Badge variant={belowMin > 0 ? 'danger' : 'success'}>
               <AlertTriangle className="h-3 w-3" />
@@ -40,7 +60,7 @@ export function SyncStatusBar() {
             type="button"
             onClick={() => navigate('/approvals?tab=duplicates')}
             className="inline-flex items-center transition-opacity hover:opacity-85"
-            title="Mở hàng đợi xử lý mã trùng chờ Admin kiểm tra"
+            title="Mở hàng đợi đối soát mã vật tư trùng"
           >
             <Badge variant={pendingDuplicates > 0 ? 'purple' : 'neutral'}>
               <CopyCheck className="h-3 w-3" />
@@ -64,25 +84,37 @@ export function SyncStatusBar() {
             type="button"
             onClick={() => navigate('/orders')}
             className="hidden items-center transition-opacity hover:opacity-85 sm:inline-flex"
-            title="Xem các đơn đặt hàng vật tư đang mở"
+            title="Xem các đơn đặt hàng vật tư đang xử lý"
           >
             <Badge variant={openOrders > 0 ? 'warning' : 'neutral'}>
               <ShoppingCart className="h-3 w-3" />
-              <span>Đơn mở: {openOrders.toLocaleString('en-US')}</span>
+              <span>Đơn đang xử lý: {openOrders.toLocaleString('en-US')}</span>
             </Badge>
           </button>
         </div>
 
-        <Button
-          variant="ghost"
-          size="sm"
-          className="shrink-0"
-          onClick={() => void refreshDashboardSummary()}
-          icon={<RefreshCw className="h-3.5 w-3.5" />}
-          title="Làm mới chỉ số kho"
-        >
-          Làm mới
-        </Button>
+        <div className="flex shrink-0 items-center gap-2">
+          {lastRefreshedAt && (
+            <span className="hidden text-[11px] text-[#64748B] md:inline">
+              Cập nhật lúc {lastRefreshedAt.toLocaleTimeString('vi-VN')}
+            </span>
+          )}
+          <Button
+            variant="ghost"
+            size="sm"
+            className="shrink-0"
+            disabled={refreshingGlobal}
+            onClick={() => void triggerGlobalRefresh()}
+            icon={
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${refreshingGlobal ? 'animate-spin text-[#3B82F6]' : ''}`}
+              />
+            }
+            title="Làm mới toàn bộ dữ liệu kho và màn hình hiện tại"
+          >
+            {refreshingGlobal ? 'Đang làm mới...' : 'Làm mới'}
+          </Button>
+        </div>
       </div>
 
       {summaryError && (

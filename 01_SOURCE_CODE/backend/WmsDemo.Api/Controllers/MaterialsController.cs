@@ -20,6 +20,7 @@ public sealed class MaterialsController(SparePartsRepository repo) : ControllerB
         [FromQuery(Name = "below_min_only")] bool belowMinOnly = false,
         [FromQuery] int page = 1,
         [FromQuery(Name = "page_size")] int pageSize = 50,
+        [FromQuery] string? warehouse = null,
         CancellationToken ct = default)
     {
         CallerIdentity? caller = User.ToCallerIdentity();
@@ -30,7 +31,7 @@ public sealed class MaterialsController(SparePartsRepository repo) : ControllerB
 
         int safePage = Math.Max(1, page);
         int safeSize = Math.Clamp(pageSize, 1, 200);
-        var (total, items) = await repo.GetOverviewAsync(q, workshop, belowMinOnly, safePage, safeSize, ct);
+        var (total, items) = await repo.GetOverviewAsync(q, workshop, belowMinOnly, safePage, safeSize, ct, warehouse);
 
         return Ok(new
         {

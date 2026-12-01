@@ -50,7 +50,7 @@ import type {
   SparePartOverviewDto,
   TableDensity,
 } from '../types/wms';
-import { formatQty, toNumber } from '../utils/format';
+import { formatDateTime, formatQty, toNumber } from '../utils/format';
 import {
   formatOrderDate,
   orderStatusClassName,
@@ -428,7 +428,13 @@ const CatalogTableSection = memo(function CatalogTableSection({
 export function MaterialsCatalogPage({ mode }: MaterialsCatalogPageProps) {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { tableDensity, isManagerOrAdmin, refreshDashboardSummary } = useAuth();
+  const {
+    tableDensity,
+    isManagerOrAdmin,
+    selectedWarehouse,
+    globalRefreshNonce,
+    refreshDashboardSummary,
+  } = useAuth();
   const { pushToast } = useToast();
 
   const initialQ = searchParams.get('q') ?? '';
@@ -509,6 +515,11 @@ export function MaterialsCatalogPage({ mode }: MaterialsCatalogPageProps) {
     return () => window.clearTimeout(timer);
   }, [searchText, debouncedQ]);
 
+  // Reset to page 1 when global warehouse filter changes
+  useEffect(() => {
+    setPage(1);
+  }, [selectedWarehouse]);
+
   // Fetch Overview with AbortController + timing
   useEffect(() => {
     const controller = new AbortController();
@@ -524,6 +535,7 @@ export function MaterialsCatalogPage({ mode }: MaterialsCatalogPageProps) {
             q: debouncedQ || undefined,
             workshop: workshopFilter || undefined,
             below_min_only: belowMinOnly,
+            warehouse: selectedWarehouse,
             page,
             page_size: pageSize,
           },
@@ -550,11 +562,27 @@ export function MaterialsCatalogPage({ mode }: MaterialsCatalogPageProps) {
       active = false;
       controller.abort();
     };
-  }, [debouncedQ, workshopFilter, belowMinOnly, page, pageSize, reloadNonce]);
+  }, [
+    debouncedQ,
+    workshopFilter,
+    belowMinOnly,
+    selectedWarehouse,
+    page,
+    pageSize,
+    reloadNonce,
+    globalRefreshNonce,
+  ]);
 
-  const triggerReload = useCallback(() => {
-    setReloadNonce((n) => n + 1);
-  }, []);
+  const triggerReload = useCallback(
+    (notify = false) => {
+      setReloadNonce((n) => n + 1);
+      void refreshDashboardSummary();
+      if (notify) {
+        pushToast('info', 'Đã làm mới danh mục vật tư');
+      }
+    },
+    [pushToast, refreshDashboardSummary],
+  );
 
   const handlePageSizeChange = useCallback((nextSize: number) => {
     setPageSize(nextSize);
@@ -1083,6 +1111,30 @@ export function MaterialsCatalogPage({ mode }: MaterialsCatalogPageProps) {
           );
         },
       },
+      {
+        id: 'warehouse_scope',
+        header: 'Kho quản lý',
+        size: 110,
+        enableSorting: false,
+        cell: ({ row }) => {
+          const h1 = Boolean(row.original.has_h1_scope);
+          const h2 = Boolean(row.original.has_h2_scope);
+          if (h1 && h2) return <Badge variant="purple">H1 &amp; H2</Badge>;
+          if (h1) return <Badge variant="info">Kho H1</Badge>;
+          if (h2) return <Badge variant="teal">Kho H2</Badge>;
+          return <Badge variant="neutral">Chưa gán kho</Badge>;
+        },
+      },
+      {
+        accessorKey: 'updated_at',
+        header: 'Ngày cập nhật',
+        size: 155,
+        cell: ({ row }) => (
+          <span className="wms-tabular text-[11px] text-[#CBD5E1]">
+            {formatDateTime(row.original.updated_at)}
+          </span>
+        ),
+      },
     ],
     [],
   );
@@ -1175,9 +1227,10 @@ export function MaterialsCatalogPage({ mode }: MaterialsCatalogPageProps) {
           <Button
             variant="ghost"
             size="sm"
-            onClick={triggerReload}
-            icon={<RefreshCw className="h-3.5 w-3.5" />}
-            title="Tải lại"
+            disabled={loading}
+            onClick={() => triggerReload(true)}
+            icon={<RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin text-[#3B82F6]' : ''}`} />}
+            title="Làm mới danh mục vật tư"
           />
         </div>
       </div>
@@ -1320,7 +1373,7 @@ export function MaterialsCatalogPage({ mode }: MaterialsCatalogPageProps) {
         title={detail ? `${detail.ma_vat_tu} — ${detail.ten_vat_tu}` : `Chi tiết: ${drawerCode ?? ''}`}
         subtitle={
           detail
-            ? `Tồn H1: ${formatQty(detail.ton_kho_h1)} | Tồn H2: ${formatQty(detail.ton_kho_h2)} | Tổng: ${formatQty(detail.tong_ton_kho)} ${detail.don_vi}`
+            ? `Tồn H1: ${formatQty(detail.ton_kho_h1)} | Tồn H2: ${formatQty(detail.ton_kho_h2)} | Tổng: ${formatQty(detail.tong_ton_kho)} ${detail.don_vi}${detail.updated_at ? ` • Cập nhật: ${formatDateTime(detail.updated_at)}` : ''}`
             : 'Đang tải chi tiết...'
         }
       >

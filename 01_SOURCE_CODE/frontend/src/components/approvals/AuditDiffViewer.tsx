@@ -5,37 +5,41 @@ import type { AuditLogDto } from '../../types/wms';
 
 export const AUDIT_ACTION_FILTER_OPTIONS = [
   { value: '', label: 'Tất cả loại thao tác' },
-  { value: 'ASSIGN_PENDING_CODE', label: 'Gắn mã mới & đẩy kho' },
+  { value: 'ASSIGN_PENDING_CODE', label: 'Gắn mã vật tư mới' },
   { value: 'RESOLVE_DUPLICATE_GROUP', label: 'Gộp / Đồng bộ mã trùng' },
   { value: 'CREATE_MATERIAL', label: 'Thêm vật tư mới' },
-  { value: 'UPDATE_MATERIAL', label: 'Sửa thông tin vật tư' },
+  { value: 'UPDATE_MATERIAL', label: 'Cập nhật thông tin vật tư' },
   { value: 'UPDATE_WAREHOUSE_H1', label: 'Cập nhật tồn Kho H1' },
   { value: 'UPDATE_WAREHOUSE_H2', label: 'Cập nhật tồn Kho H2' },
   { value: 'UPDATE_MIN_MAX', label: 'Cập nhật định mức Min/Max' },
   { value: 'UPDATE_WORKSHOP_USAGE', label: 'Cập nhật phân bổ xưởng' },
-  { value: 'IMPORT_EXCEL_EXECUTE', label: 'Nhập file Excel' },
+  { value: 'IMPORT_EXCEL_EXECUTE', label: 'Nhập dữ liệu bảng kê kho' },
   { value: 'CREATE_ORDER', label: 'Tạo đơn đặt hàng' },
-  { value: 'UPDATE_ORDER', label: 'Cập nhật trạng thái đơn' },
-  { value: 'CANCEL_PENDING_CODE', label: 'Hủy dòng chờ gắn mã' },
+  { value: 'UPDATE_ORDER', label: 'Cập nhật tình trạng đơn' },
+  { value: 'CREATE_DAILY_TASK', label: 'Ghi nhận công việc hàng ngày' },
+  { value: 'UPDATE_DAILY_TASK', label: 'Chỉnh sửa công việc hàng ngày' },
+  { value: 'CANCEL_PENDING_CODE', label: 'Hủy mục chờ gắn mã' },
 ];
 
 const ACTION_META: Record<string, { label: string; variant: BadgeVariant }> = {
   ASSIGN_PENDING_CODE: { label: 'Gắn mã mới', variant: 'success' },
   RESOLVE_DUPLICATE_GROUP: { label: 'Gộp / Đồng bộ mã trùng', variant: 'purple' },
   CREATE_MATERIAL: { label: 'Thêm vật tư mới', variant: 'success' },
-  UPDATE_MATERIAL: { label: 'Sửa thông tin VT', variant: 'info' },
-  UPDATE_WAREHOUSE_H1: { label: 'Sửa tồn Kho H1', variant: 'info' },
-  UPDATE_WAREHOUSE_H2: { label: 'Sửa tồn Kho H2', variant: 'info' },
-  UPDATE_MIN_MAX: { label: 'Sửa Min / Max', variant: 'warning' },
+  UPDATE_MATERIAL: { label: 'Cập nhật thông tin VT', variant: 'info' },
+  UPDATE_WAREHOUSE_H1: { label: 'Cập nhật tồn Kho H1', variant: 'info' },
+  UPDATE_WAREHOUSE_H2: { label: 'Cập nhật tồn Kho H2', variant: 'info' },
+  UPDATE_MIN_MAX: { label: 'Cập nhật Min / Max', variant: 'warning' },
   UPDATE_WORKSHOP_USAGE: { label: 'Phân bổ xưởng', variant: 'info' },
-  IMPORT_EXCEL_EXECUTE: { label: 'Nhập file Excel', variant: 'purple' },
-  CREATE_ORDER: { label: 'Tạo đơn hàng', variant: 'warning' },
+  IMPORT_EXCEL_EXECUTE: { label: 'Nhập bảng kê kho', variant: 'purple' },
+  CREATE_ORDER: { label: 'Tạo đơn đặt hàng', variant: 'warning' },
   UPDATE_ORDER: { label: 'Cập nhật đơn hàng', variant: 'info' },
   SCAN_BELOW_MIN_ORDERS: { label: 'Quét vật tư dưới Min', variant: 'warning' },
+  CREATE_DAILY_TASK: { label: 'Ghi nhận công việc', variant: 'success' },
+  UPDATE_DAILY_TASK: { label: 'Chỉnh sửa công việc', variant: 'info' },
   CANCEL_PENDING_CODE: { label: 'Hủy chờ gắn mã', variant: 'danger' },
-  RESET_CORE_DATA: { label: 'Làm mới dữ liệu kho', variant: 'danger' },
+  RESET_CORE_DATA: { label: 'Làm sạch dữ liệu kho', variant: 'danger' },
   CREATE_WORKSHOP: { label: 'Thêm phân xưởng', variant: 'success' },
-  UPDATE_WORKSHOP: { label: 'Sửa phân xưởng', variant: 'info' },
+  UPDATE_WORKSHOP: { label: 'Cập nhật phân xưởng', variant: 'info' },
 };
 
 const TABLE_LABELS: Record<string, string> = {
@@ -44,11 +48,12 @@ const TABLE_LABELS: Record<string, string> = {
   warehouse_h2_stock: 'Tồn Kho H2',
   material_min_max: 'Định mức Min/Max',
   material_workshop_usage: 'Phân bổ xưởng',
-  material_plant_profiles: 'Hồ sơ Spare H1/H2',
-  duplicate_material_queue: 'Xử lý mã trùng',
-  pending_code_materials: 'Chờ gắn mã',
-  import_batches: 'Đợt nhập Excel',
+  material_plant_profiles: 'Hồ sơ dự phòng H1/H2',
+  duplicate_material_queue: 'Đối soát mã trùng',
+  pending_code_materials: 'Vật tư chờ gắn mã',
+  import_batches: 'Đợt nhập dữ liệu kho',
   orders: 'Đơn đặt hàng',
+  staff_daily_tasks: 'Công việc hàng ngày',
   workshops: 'Phân xưởng',
   users: 'Tài khoản',
   devices: 'Thiết bị',
@@ -56,9 +61,8 @@ const TABLE_LABELS: Record<string, string> = {
 
 const FIELD_LABELS: Record<string, string> = {
   ma_vat_tu: 'Mã vật tư',
-  assigned_ma_vat_tu: 'Mã gắn chính thức',
-  target_ma_vat_tu: 'Mã đích sau gộp',
-  raw_ma_vat_tu: 'Mã gốc Excel',
+  assigned_ma_vat_tu: 'Mã vật tư chính thức',
+  target_ma_vat_tu: 'Mã vật tư sau gộp',
   ten_vat_tu: 'Tên vật tư',
   dac_diem_ky_thuat: 'Thông số kỹ thuật',
   nha_san_xuat: 'Nhà sản xuất',
@@ -74,24 +78,19 @@ const FIELD_LABELS: Record<string, string> = {
   nguoi_dat: 'Người đặt',
   nguoi_dat_h1: 'Người đặt H1',
   nguoi_dat_h2: 'Người đặt H2',
-  muc_dich: 'Mục đích',
+  muc_dich: 'Mục đích sử dụng',
   muc_dich_h1: 'Mục đích H1',
   muc_dich_h2: 'Mục đích H2',
-  nhom: 'Nhóm',
+  nhom: 'Nhóm vật tư',
   phan_loai: 'Phân loại',
   md: 'MĐ',
   xuong_su_dung: 'Xưởng sử dụng',
-  kho_spare: 'Hồ sơ Spare',
+  kho_spare: 'Phạm vi kho',
   trang_thai: 'Trạng thái',
   status: 'Trạng thái',
-  resolution_status: 'Trạng thái xử lý',
-  resolution_action: 'Phương án xử lý',
-  phuong_an_gop: 'Phương án gộp',
-  so_dong_da_xu_ly: 'Số dòng đã xử lý',
-  so_dong_trung_chon: 'Số dòng trùng chọn',
-  resolved_count: 'Số dòng xử lý',
-  pending_id: 'Mã phiếu chờ',
-  queue_ids: 'Danh sách dòng',
+  phuong_an_gop: 'Phương án xử lý',
+  so_dong_da_xu_ly: 'Số mục đã gộp',
+  so_dong_trung_chon: 'Số mục chọn gộp',
   ghi_chu: 'Ghi chú',
   note: 'Ghi chú',
   tinh_trang_xu_ly: 'Tình trạng đơn',
@@ -99,22 +98,50 @@ const FIELD_LABELS: Record<string, string> = {
   muc_do_uu_tien: 'Mức độ ưu tiên',
   ngay_can: 'Ngày cần',
   kho_yeu_cau: 'Kho yêu cầu',
-  file_name: 'Tên file Excel',
-  total_rows: 'Tổng số dòng',
-  clean_rows: 'Dòng thêm mới',
-  auto_updated_rows: 'Dòng tự cập nhật',
-  duplicate_rows: 'Dòng trùng mã',
-  pending_code_rows: 'Dòng chờ gắn mã',
+  file_name: 'Chứng từ nhập',
+  total_rows: 'Tổng số mục',
+  clean_rows: 'Thêm mới',
+  auto_updated_rows: 'Đã cập nhật',
+  duplicate_rows: 'Mã trùng',
+  pending_code_rows: 'Chờ gắn mã',
+  work_date: 'Ngày thực hiện',
+  assigned_to: 'Nhân sự phụ trách',
+  title: 'Nội dung công việc',
+  description: 'Chi tiết thực hiện',
+  warehouse_scope: 'Phạm vi kho',
+  workshop_code: 'Phân xưởng',
+  deadline: 'Hạn hoàn thành',
+  result_note: 'Kết quả thực hiện',
+  is_locked: 'Trạng thái khóa chốt',
+  completed_at: 'Thời điểm hoàn thành',
 };
 
 const HIDDEN_TECHNICAL_KEYS = new Set([
   'updated_by_user_id',
   'created_by_user_id',
   'actor_user_id',
+  'assigned_user_id',
   'password_hash',
   'updated_at',
   'created_at',
   'last_order_id',
+  'issue_type',
+  'raw_ma_vat_tu',
+  'pending_id',
+  'queue_ids',
+  'batch_id',
+  'source_row_number',
+  'conflict_type',
+  'existing_ma_vat_tu',
+  'resolution_status',
+  'resolution_action',
+  'resolved_count',
+  'normalized_codes',
+  'updated_codes',
+  'task_id',
+  'order_id',
+  'user_id',
+  'device_id',
 ]);
 
 const PRIORITY_KEYS = [
@@ -184,11 +211,19 @@ function formatAuditValue(val: unknown): string {
   if (s === 'MERGE_OVERWRITE') return 'Gộp & Ghi đè';
   if (s === 'ASSIGN_NEW_CODE') return 'Tách & Cấp mã mới';
   if (s === 'IGNORE') return 'Bỏ qua';
-  if (s === 'ASSIGNED_TO_DB') return 'Đã đẩy vào kho';
-  if (s === 'MOVED_TO_DUPLICATE') return 'Chuyển xử lý trùng';
+  if (s === 'ASSIGNED_TO_DB') return 'Đã lưu vào kho';
+  if (s === 'MOVED_TO_DUPLICATE') return 'Chuyển đối soát trùng';
   if (s === 'PENDING') return 'Chờ xử lý';
   if (s === 'RESOLVED') return 'Đã xử lý';
   if (s === 'CANCELLED') return 'Đã hủy';
+  if (s === 'IN_PROGRESS') return 'Đang thực hiện';
+  if (s === 'COMPLETED') return 'Đã hoàn thành';
+  if (s === 'PLACEHOLDER_CODE') return 'Chờ cấp mã mới';
+  if (s === 'EMPTY_CODE') return 'Chưa có mã';
+  if (s === 'AMBIGUOUS_CODE') return 'Mã chưa rõ ràng';
+  if (s === 'ALL') return 'Tất cả kho (H1 & H2)';
+  if (s === 'H1') return 'Kho H1';
+  if (s === 'H2') return 'Kho H2';
   return s || '(Trống)';
 }
 

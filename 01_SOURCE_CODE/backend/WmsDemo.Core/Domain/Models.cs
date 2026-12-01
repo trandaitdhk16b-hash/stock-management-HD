@@ -271,7 +271,10 @@ public sealed record SparePartOverviewItemDto(
     decimal TongTonKho,
     decimal ChenhLechMin,
     bool IsBelowMin,
-    decimal SuggestedOrderQty);
+    decimal SuggestedOrderQty,
+    DateTimeOffset? UpdatedAt = null,
+    bool HasH1Scope = false,
+    bool HasH2Scope = false);
 
 public sealed record TheKhoTongItemDto(
     int? Stt,

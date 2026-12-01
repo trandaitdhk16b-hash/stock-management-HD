@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Npgsql;
 using WmsDemo.Core.Domain;
+using WmsDemo.Core.Engine;
 using WmsDemo.Infrastructure.Data;
 
 namespace WmsDemo.Infrastructure.Repositories;
@@ -12,7 +13,8 @@ public sealed class AuditLogRepository(IDbConnectionFactory dbFactory)
         string? q,
         int page,
         int pageSize,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        string? warehouse = null)
     {
         int safePage = Math.Max(1, page);
         int safeSize = Math.Clamp(pageSize, 1, 200);
@@ -20,6 +22,13 @@ public sealed class AuditLogRepository(IDbConnectionFactory dbFactory)
 
         var where = new List<string>();
         var parameters = new List<(string Name, object Value)>();
+
+        string? wh = WarehouseScopeFilter.Normalize(warehouse);
+        if (wh is not null)
+        {
+            where.Add("UPPER(a.plant_code) IN (@wh, 'ALL')");
+            parameters.Add(("wh", wh));
+        }
 
         if (!string.IsNullOrWhiteSpace(action))
         {

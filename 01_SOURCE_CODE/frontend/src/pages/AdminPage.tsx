@@ -171,7 +171,7 @@ function renderRoleBadge(role: UserRole) {
 }
 
 export function AdminPage() {
-  const { isAdmin } = useAuth();
+  const { isAdmin, globalRefreshNonce } = useAuth();
   const { pushToast } = useToast();
 
   const [activeTab, setActiveTab] = useState<AdminTab>('users');
@@ -225,7 +225,7 @@ export function AdminPage() {
 
   useEffect(() => {
     void loadTabData(activeTab);
-  }, [activeTab]);
+  }, [activeTab, globalRefreshNonce]);
 
   const handleCreateUser = async (e: FormEvent) => {
     e.preventDefault();

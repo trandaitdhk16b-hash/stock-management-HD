@@ -190,8 +190,14 @@ function toDateInputValue(val?: string | null): string {
 
 export function OrdersPage() {
   const [searchParams] = useSearchParams();
-  const { user, tableDensity, isManagerOrAdmin, selectedWarehouse, refreshDashboardSummary } =
-    useAuth();
+  const {
+    user,
+    tableDensity,
+    isManagerOrAdmin,
+    selectedWarehouse,
+    globalRefreshNonce,
+    refreshDashboardSummary,
+  } = useAuth();
   const { pushToast } = useToast();
 
   const initialOrderType = searchParams.get('order_type') ?? '';
@@ -224,6 +230,12 @@ export function OrdersPage() {
     }, 250);
     return () => window.clearTimeout(timer);
   }, [searchText, appliedQ]);
+
+  // Sync warehouseFilter whenever the top-right global Tất cả / H1 / H2 selector changes
+  useEffect(() => {
+    setWarehouseFilter(selectedWarehouse === 'ALL' ? '' : selectedWarehouse);
+    setPage(1);
+  }, [selectedWarehouse]);
 
   // Sync URL query params when navigating from Dashboard shortcuts
   useEffect(() => {
@@ -319,7 +331,7 @@ export function OrdersPage() {
     const controller = new AbortController();
     void loadOrders(controller.signal);
     return () => controller.abort();
-  }, [loadOrders]);
+  }, [loadOrders, globalRefreshNonce]);
 
   const closeScanModal = useCallback(() => setShowScanModal(false), []);
   const closeCreateModal = useCallback(() => setShowCreateModal(false), []);
@@ -893,9 +905,14 @@ export function OrdersPage() {
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => void loadOrders()}
-            icon={<RefreshCw className="h-3.5 w-3.5" />}
-            title="Làm mới"
+            disabled={loading}
+            onClick={() => {
+              void loadOrders();
+              void refreshDashboardSummary();
+              pushToast('info', 'Đã làm mới danh sách đơn đặt hàng');
+            }}
+            icon={<RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin text-[#3B82F6]' : ''}`} />}
+            title="Làm mới danh sách đơn đặt hàng"
           />
         </div>
       </div>

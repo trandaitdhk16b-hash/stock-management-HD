@@ -137,11 +137,11 @@ function sourceTypeLabel(sourceType: string | null | undefined): string {
     case 'AUTO':
       return 'Tự động nhận diện';
     case 'SPARE_H1':
-      return 'Spare H1 (HTMV1)';
+      return 'Vật tư dự phòng Kho H1';
     case 'SPARE_H2':
-      return 'Spare H2 (HTMV2)';
+      return 'Vật tư dự phòng Kho H2';
     case 'SPARE_PARTS':
-      return 'Danh mục Phụ tùng';
+      return 'Danh mục vật tư dự phòng';
     case 'THE_KHO_TONG':
       return 'Thẻ kho tổng H1 & H2';
     case 'THE_KHO_H1':
@@ -409,7 +409,13 @@ function FragmentGroupRows({
 export function ReportsImportPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { tableDensity, isAdmin, refreshDashboardSummary } = useAuth();
+  const {
+    tableDensity,
+    isAdmin,
+    selectedWarehouse,
+    globalRefreshNonce,
+    refreshDashboardSummary,
+  } = useAuth();
   const { pushToast } = useToast();
 
   const initialTabParam = searchParams.get('tab');
@@ -557,6 +563,7 @@ export function ReportsImportPage() {
       .getTheKhoTong(
         {
           q: tkAppliedQ || undefined,
+          warehouse: selectedWarehouse,
           page: tkPage,
           page_size: tkPageSize,
         },
@@ -584,7 +591,7 @@ export function ReportsImportPage() {
       });
 
     return () => controller.abort();
-  }, [activeTab, tkAppliedQ, tkPage, tkPageSize, tkReloadTick]);
+  }, [activeTab, tkAppliedQ, selectedWarehouse, tkPage, tkPageSize, tkReloadTick, globalRefreshNonce]);
 
   // Debounce 250ms for Tab 3 (Vật tư dưới Min)
   useEffect(() => {
@@ -613,6 +620,7 @@ export function ReportsImportPage() {
           q: bmAppliedQ || undefined,
           workshop: workshopFilter || undefined,
           below_min_only: true,
+          warehouse: selectedWarehouse,
           page: bmPage,
           page_size: bmPageSize,
         },
@@ -640,7 +648,16 @@ export function ReportsImportPage() {
       });
 
     return () => controller.abort();
-  }, [activeTab, bmAppliedQ, workshopFilter, bmPage, bmPageSize, bmReloadTick]);
+  }, [
+    activeTab,
+    bmAppliedQ,
+    workshopFilter,
+    selectedWarehouse,
+    bmPage,
+    bmPageSize,
+    bmReloadTick,
+    globalRefreshNonce,
+  ]);
 
   // Fetch H1 & H2 Purchase Order (< Min) preview counts when on Tab 3
   useEffect(() => {
@@ -1418,10 +1435,10 @@ export function ReportsImportPage() {
         <div className="min-w-0 flex-1">
           <h1 className="flex items-center gap-2 text-xl font-bold text-[#F1F5F9]">
             <FileSpreadsheet className="h-5 w-5 shrink-0 text-[#3B82F6]" />
-            Import Excel &amp; Thẻ kho tổng
+            Nhập liệu kho &amp; Thẻ kho tổng
           </h1>
           <p className="mt-0.5 text-xs text-[#94A3B8]">
-            Nhập dữ liệu từ file Excel theo quy trình 3 bước có kiểm duyệt, xem Thẻ kho tổng H1 &amp; H2 và danh sách vật tư dưới Min.
+            Tiếp nhận bảng kê vật tư từ Excel theo quy trình 3 bước có kiểm duyệt, theo dõi Thẻ kho tổng H1 &amp; H2 và danh sách vật tư dưới định mức Min.
           </p>
         </div>
 
@@ -1433,7 +1450,7 @@ export function ReportsImportPage() {
               onClick={() => setResetModalOpen(true)}
               icon={<Trash2 className="h-3.5 w-3.5" />}
             >
-              Xóa sạch dữ liệu cũ (Reset DB)
+              Làm sạch dữ liệu kho cũ
             </Button>
           )}
           {activeTab === 'the_kho_tong' && (
@@ -1495,7 +1512,7 @@ export function ReportsImportPage() {
           onClick={() => handleTabChange('smart_import')}
           icon={<FileUp className="h-3.5 w-3.5" />}
         >
-          1. Import Excel
+          1. Nhập bảng kê Excel
           {batchesTotal > 0 && (
             <span className="ml-1 rounded bg-black/25 px-1.5 py-0.5 font-mono text-[10px]">
               {batchesTotal.toLocaleString('en-US')}
@@ -2978,13 +2995,17 @@ export function ReportsImportPage() {
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1E2D4A] px-4 py-3">
               <h2 className="flex items-center gap-2 text-sm font-semibold text-[#F1F5F9]">
                 <History className="h-4 w-4 text-[#3B82F6]" />
-                Lịch sử các đợt Import
+                Lịch sử nhập dữ liệu kho
               </h2>
               <Button
                 size="sm"
                 variant="ghost"
                 loading={batchesLoading}
-                onClick={() => void loadImportBatches(batchPage)}
+                onClick={() => {
+                  void loadImportBatches(batchPage);
+                  void refreshDashboardSummary();
+                  pushToast('info', 'Đã làm mới lịch sử nhập dữ liệu kho');
+                }}
                 icon={<RefreshCw className="h-3.5 w-3.5" />}
               >
                 Làm mới
@@ -3001,44 +3022,44 @@ export function ReportsImportPage() {
               <table className="w-full min-w-[960px] border-collapse text-left text-xs">
                 <thead className="bg-[#090F1C] text-[11px] uppercase tracking-wider text-[#94A3B8]">
                   <tr className="border-b border-[#1E2D4A]">
-                    <th className={`font-semibold ${cellPad}`}>Đợt #</th>
-                    <th className={`font-semibold ${cellPad}`}>File / Sheet</th>
-                    <th className={`font-semibold ${cellPad}`}>Loại mẫu</th>
-                    <th className={`text-right font-semibold ${cellPad}`}>Tổng đọc</th>
-                    <th className={`text-right font-semibold text-[#10B981] ${cellPad}`}>Nạp mới</th>
-                    <th className={`text-right font-semibold text-[#60A5FA] ${cellPad}`}>Cập nhật</th>
+                    <th className={`font-semibold ${cellPad}`}>Lần nhập</th>
+                    <th className={`font-semibold ${cellPad}`}>Chứng từ / Bảng dữ liệu</th>
+                    <th className={`font-semibold ${cellPad}`}>Phân loại dữ liệu</th>
+                    <th className={`text-right font-semibold ${cellPad}`}>Tổng số mục</th>
+                    <th className={`text-right font-semibold text-[#10B981] ${cellPad}`}>Thêm mới</th>
+                    <th className={`text-right font-semibold text-[#60A5FA] ${cellPad}`}>Đã cập nhật</th>
                     <th className={`text-right font-semibold text-[#C084FC] ${cellPad}`}>Mã trùng</th>
                     <th className={`text-right font-semibold text-[#FBBF24] ${cellPad}`}>Chờ gắn mã</th>
-                    <th className={`font-semibold ${cellPad}`}>Trạng thái</th>
-                    <th className={`font-semibold ${cellPad}`}>Người nạp</th>
-                    <th className={`font-semibold ${cellPad}`}>Thời gian</th>
+                    <th className={`font-semibold ${cellPad}`}>Tình trạng</th>
+                    <th className={`font-semibold ${cellPad}`}>Người thực hiện</th>
+                    <th className={`font-semibold ${cellPad}`}>Ngày giờ thực hiện</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#1E2D4A]/60">
                   {batchesLoading ? (
                     <tr>
                       <td colSpan={11} className="px-4 py-8 text-center text-sm text-[#94A3B8]">
-                        Đang tải lịch sử các đợt Import...
+                        Đang tải lịch sử nhập dữ liệu kho...
                       </td>
                     </tr>
                   ) : batches.length === 0 ? (
                     <tr>
                       <td colSpan={11} className="px-4 py-8 text-center text-sm text-[#94A3B8]">
-                        Chưa có đợt Import Excel nào được ghi nhận.
+                        Chưa có đợt nhập dữ liệu kho nào được ghi nhận.
                       </td>
                     </tr>
                   ) : (
                     batches.map((b) => (
                       <tr key={b.batch_id} className="transition-colors hover:bg-[#16223A]">
                         <td className={`wms-tabular font-mono font-semibold text-[#60A5FA] ${cellPad}`}>
-                          #{b.batch_id}
+                          Lần {b.batch_id}
                         </td>
                         <td className={cellPad}>
                           <p className="max-w-[230px] truncate font-medium text-[#F1F5F9]" title={b.file_name}>
                             {b.file_name}
                           </p>
                           <p className="text-[11px] text-[#64748B]">
-                            Sheet: {b.sheet_name || '—'}
+                            Bảng dữ liệu: {b.sheet_name || '—'}
                           </p>
                         </td>
                         <td className={cellPad}>
@@ -3204,13 +3225,13 @@ export function ReportsImportPage() {
                       colSpan={6}
                       className="border-r border-[#1E2D4A] bg-[#172554] px-3 py-2 text-center font-bold text-[#93C5FD]"
                     >
-                      NỘI DUNG H1 (6 cột T–Y)
+                      CHI TIẾT KHO H1
                     </th>
                     <th
                       colSpan={7}
                       className="bg-[#134E4A] px-3 py-2 text-center font-bold text-[#5EEAD4]"
                     >
-                      NỘI DUNG H2 (7 cột Z–AF)
+                      CHI TIẾT KHO H2
                     </th>
                   </tr>
                   {/* Column Header Row */}

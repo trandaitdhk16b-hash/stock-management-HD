@@ -126,6 +126,9 @@ export interface SparePartOverviewDto {
   chenh_lech_min: number | string;
   is_below_min: boolean;
   suggested_order_qty: number | string;
+  updated_at?: string | null;
+  has_h1_scope?: boolean;
+  has_h2_scope?: boolean;
   can_edit_h1?: boolean;
   can_edit_h2?: boolean;
 }
@@ -134,6 +137,7 @@ export interface OverviewQuery {
   q?: string;
   workshop?: string;
   below_min_only?: boolean;
+  warehouse?: WarehouseFilter;
   page?: number;
   page_size?: number;
 }
@@ -689,4 +693,79 @@ export interface PurchaseOrderPreviewResponse {
   priority_2_count: number;
   priority_3_count: number;
   items: PurchaseOrderExportRowDto[];
+}
+
+/* ==================== DAILY STAFF TASKS (QUẢN LÝ CÔNG VIỆC HÀNG NGÀY) ==================== */
+
+export type DailyTaskScheduleStatus = 'ON_TIME' | 'COMPLETED_LATE' | 'OVERDUE' | 'IN_PROGRESS';
+
+export interface StaffDailyTaskDto {
+  task_id: number;
+  work_date: string;
+  assigned_user_id: string;
+  assigned_username: string;
+  assigned_full_name: string;
+  assigned_role: UserRole | string;
+  title: string;
+  description: string | null;
+  warehouse_scope: WarehouseFilter | string;
+  workshop_code: string | null;
+  deadline: string | null;
+  status: 'IN_PROGRESS' | 'COMPLETED';
+  schedule_status: DailyTaskScheduleStatus;
+  result_note: string | null;
+  completed_at: string | null;
+  is_locked: boolean;
+  created_by_user_id: string;
+  created_by_name: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface StaffDailyTaskSummaryDto {
+  total: number;
+  on_time_count: number;
+  completed_late_count: number;
+  in_progress_count: number;
+  overdue_count: number;
+}
+
+export interface StaffMemberOptionDto {
+  user_id: string;
+  username: string;
+  full_name: string;
+  role: UserRole | string;
+  home_plant_code: PlantScope | string;
+}
+
+export interface DailyTasksListResponse {
+  is_admin: boolean;
+  summary: StaffDailyTaskSummaryDto;
+  items: StaffDailyTaskDto[];
+  staff_options: StaffMemberOptionDto[];
+}
+
+export interface CreateDailyTaskPayload {
+  work_date?: string | null;
+  assigned_user_id?: string | null;
+  title: string;
+  description?: string | null;
+  warehouse_scope?: WarehouseFilter | null;
+  workshop_code?: string | null;
+  deadline?: string | null;
+  status?: 'IN_PROGRESS' | 'COMPLETED' | null;
+  result_note?: string | null;
+}
+
+export interface UpdateDailyTaskPayload {
+  work_date?: string | null;
+  assigned_user_id?: string | null;
+  title?: string | null;
+  description?: string | null;
+  warehouse_scope?: WarehouseFilter | null;
+  workshop_code?: string | null;
+  deadline?: string | null;
+  status?: 'IN_PROGRESS' | 'COMPLETED' | null;
+  result_note?: string | null;
+  is_locked?: boolean | null;
 }

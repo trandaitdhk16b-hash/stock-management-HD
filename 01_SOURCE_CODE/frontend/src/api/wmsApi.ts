@@ -8,6 +8,8 @@ import type {
   CreateDuplicateRequest,
   CreateMaterialRequest,
   CreateOrderPayload,
+  CreateDailyTaskPayload,
+  DailyTasksListResponse,
   DashboardSummaryDto,
   DuplicateMaterialQueueDto,
   DuplicateQueueListResponse,
@@ -35,8 +37,10 @@ import type {
   ScanBelowMinPayload,
   ScanBelowMinResponse,
   SparePartOverviewDto,
+  StaffDailyTaskDto,
   TheKhoTongListResponse,
   TheKhoTongRowDto,
+  UpdateDailyTaskPayload,
   UpdateMaterialRequest,
   UpdateMinMaxRequest,
   UpdateOrderPayload,
@@ -44,6 +48,7 @@ import type {
   UpdateWarehouseH2Payload,
   UpdateWorkshopUsageItem,
   UserRole,
+  WarehouseFilter,
   WarehouseStockUpdateResponse,
   WorkshopDto,
   WorkshopUsageRowDto,
@@ -171,8 +176,11 @@ export const wmsApi = {
   },
 
   /* === DASHBOARD SUMMARY (07_DATABASE_UD) === */
-  getDashboardSummary(): Promise<DashboardSummaryDto> {
-    return apiRequest<DashboardSummaryDto>('/api/v1/dashboard/summary');
+  getDashboardSummary(warehouse?: WarehouseFilter): Promise<DashboardSummaryDto> {
+    const qs = buildQuery({
+      warehouse: warehouse && warehouse !== 'ALL' ? warehouse : undefined,
+    });
+    return apiRequest<DashboardSummaryDto>(`/api/v1/dashboard/summary${qs}`);
   },
 
   /* === OVERVIEW (v_spare_parts_overview) === */
@@ -183,6 +191,7 @@ export const wmsApi = {
       q: query.q,
       workshop: query.workshop,
       below_min_only: query.below_min_only,
+      warehouse: query.warehouse && query.warehouse !== 'ALL' ? query.warehouse : undefined,
       page,
       page_size: pageSize,
     });
@@ -201,6 +210,7 @@ export const wmsApi = {
     params?: {
       q?: string;
       codes?: string[];
+      warehouse?: WarehouseFilter;
       page?: number;
       page_size?: number;
     },
@@ -211,6 +221,7 @@ export const wmsApi = {
     const qs = buildQuery({
       q: params?.q,
       codes: params?.codes && params.codes.length > 0 ? params.codes.join(',') : undefined,
+      warehouse: params?.warehouse && params.warehouse !== 'ALL' ? params.warehouse : undefined,
       page,
       page_size: pageSize,
     });
@@ -316,6 +327,7 @@ export const wmsApi = {
       order_type?: string;
       tinh_trang_xu_ly?: string;
       kho_yeu_cau?: string;
+      warehouse?: WarehouseFilter;
       muc_do_uu_tien?: number;
       q?: string;
       mine?: boolean;
@@ -330,6 +342,7 @@ export const wmsApi = {
       order_type: params?.order_type,
       tinh_trang_xu_ly: params?.tinh_trang_xu_ly,
       kho_yeu_cau: params?.kho_yeu_cau,
+      warehouse: params?.warehouse && params.warehouse !== 'ALL' ? params.warehouse : undefined,
       muc_do_uu_tien: params?.muc_do_uu_tien,
       q: params?.q,
       mine: params?.mine,
@@ -459,6 +472,7 @@ export const wmsApi = {
       conflict_type?: string;
       batch_id?: number;
       q?: string;
+      warehouse?: WarehouseFilter;
     },
     signal?: AbortSignal,
   ): Promise<DuplicateQueueListResponse> {
@@ -467,6 +481,7 @@ export const wmsApi = {
       conflict_type: params?.conflict_type,
       batch_id: params?.batch_id,
       q: params?.q,
+      warehouse: params?.warehouse && params.warehouse !== 'ALL' ? params.warehouse : undefined,
     });
     const raw = await apiRequestWithSignal<unknown>(`/api/v1/duplicates${qs}`, signal);
     const obj = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
@@ -523,6 +538,7 @@ export const wmsApi = {
       issue_type?: string;
       batch_id?: number;
       q?: string;
+      warehouse?: WarehouseFilter;
     },
     signal?: AbortSignal,
   ): Promise<PendingCodeListResponse> {
@@ -531,6 +547,7 @@ export const wmsApi = {
       issue_type: params?.issue_type,
       batch_id: params?.batch_id,
       q: params?.q,
+      warehouse: params?.warehouse && params.warehouse !== 'ALL' ? params.warehouse : undefined,
     });
     const raw = await apiRequestWithSignal<unknown>(`/api/v1/pending-codes${qs}`, signal);
     const obj = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
@@ -572,6 +589,7 @@ export const wmsApi = {
   async getAuditLogs(params: {
     action?: string;
     q?: string;
+    warehouse?: WarehouseFilter;
     page?: number;
     page_size?: number;
   } = {}): Promise<PagedResponse<AuditLogDto>> {
@@ -580,11 +598,47 @@ export const wmsApi = {
     const qs = buildQuery({
       action: params.action,
       q: params.q,
+      warehouse: params.warehouse && params.warehouse !== 'ALL' ? params.warehouse : undefined,
       page,
       page_size: pageSize,
     });
     const raw = await apiRequest<unknown>(`/api/v1/audit-logs${qs}`);
     return normalizePaged<AuditLogDto>(raw, page, pageSize);
+  },
+
+  /* === DAILY STAFF TASKS (QUẢN LÝ CÔNG VIỆC HÀNG NGÀY) === */
+  getDailyTasks(
+    params?: {
+      user_id?: string;
+      work_date?: string;
+      warehouse?: WarehouseFilter;
+      schedule_status?: string;
+      q?: string;
+    },
+    signal?: AbortSignal,
+  ): Promise<DailyTasksListResponse> {
+    const qs = buildQuery({
+      user_id: params?.user_id,
+      work_date: params?.work_date,
+      warehouse: params?.warehouse && params.warehouse !== 'ALL' ? params.warehouse : undefined,
+      schedule_status: params?.schedule_status && params.schedule_status !== 'ALL' ? params.schedule_status : undefined,
+      q: params?.q,
+    });
+    return apiRequestWithSignal<DailyTasksListResponse>(`/api/v1/daily-tasks${qs}`, signal);
+  },
+
+  createDailyTask(payload: CreateDailyTaskPayload): Promise<StaffDailyTaskDto> {
+    return apiRequest<StaffDailyTaskDto>('/api/v1/daily-tasks', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  updateDailyTask(taskId: number, payload: UpdateDailyTaskPayload): Promise<StaffDailyTaskDto> {
+    return apiRequest<StaffDailyTaskDto>(`/api/v1/daily-tasks/${encodeURIComponent(String(taskId))}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
   },
 
   /* === WORKSHOPS (BS, PS, ASS, QC, ME...) === */

@@ -16,7 +16,8 @@ public sealed class PendingCodeRepository(IDbConnectionFactory dbFactory)
         string? q,
         CancellationToken ct = default,
         int page = 1,
-        int pageSize = 200)
+        int pageSize = 200,
+        string? warehouse = null)
     {
         int safePage = Math.Max(1, page);
         int safeSize = Math.Clamp(pageSize, 1, 500);
@@ -24,6 +25,12 @@ public sealed class PendingCodeRepository(IDbConnectionFactory dbFactory)
 
         var where = new List<string>();
         var parameters = new List<(string Name, object Value)>();
+
+        string? pendScopeSql = WarehouseScopeFilter.BuildStagingQueueScopeSql(warehouse, "p", "b");
+        if (pendScopeSql is not null)
+        {
+            where.Add(pendScopeSql);
+        }
 
         if (!string.IsNullOrWhiteSpace(status) && !string.Equals(status.Trim(), "ALL", StringComparison.OrdinalIgnoreCase))
         {
@@ -58,11 +65,19 @@ public sealed class PendingCodeRepository(IDbConnectionFactory dbFactory)
 
         string whereClause = where.Count > 0 ? $"WHERE {string.Join(" AND ", where)}" : string.Empty;
 
-        const string pendingSql = "SELECT COUNT(*)::int FROM pending_code_materials WHERE status = 'PENDING';";
+        string pendingSql = pendScopeSql is not null
+            ? $"""
+               SELECT COUNT(*)::int
+               FROM pending_code_materials p
+               LEFT JOIN import_batches b ON b.batch_id = p.batch_id
+               WHERE p.status = 'PENDING' AND {pendScopeSql};
+               """
+            : "SELECT COUNT(*)::int FROM pending_code_materials WHERE status = 'PENDING';";
 
         string countSql = $"""
             SELECT COUNT(*)::int
             FROM pending_code_materials p
+            LEFT JOIN import_batches b ON b.batch_id = p.batch_id
             {whereClause};
             """;
 

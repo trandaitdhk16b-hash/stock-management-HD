@@ -9,42 +9,104 @@ namespace WmsDemo.Infrastructure.Repositories;
 
 public sealed class SparePartsRepository(IDbConnectionFactory dbFactory)
 {
-    public async Task<DashboardSummaryDto> GetDashboardSummaryAsync(CancellationToken ct = default)
+    public async Task<DashboardSummaryDto> GetDashboardSummaryAsync(CancellationToken ct = default, string? warehouse = null)
     {
-        const string summarySql = """
+        string? wh = WarehouseScopeFilter.Normalize(warehouse);
+        string? matScope = WarehouseScopeFilter.BuildMaterialScopeSql(wh);
+        string matWhere = matScope is not null ? $"WHERE {matScope}" : string.Empty;
+        string belowMinExtra = matScope is not null ? $"AND {matScope}" : string.Empty;
+        string orderScopeAnd = wh is not null ? $"AND UPPER(kho_yeu_cau) = '{wh}'" : string.Empty;
+        string? dupScope = WarehouseScopeFilter.BuildStagingQueueScopeSql(wh, "d", "b");
+        string? pendScope = WarehouseScopeFilter.BuildStagingQueueScopeSql(wh, "p", "b");
+
+        string h1SumExpr = wh == "H2"
+            ? "0::numeric(18,4)"
+            : "COALESCE((SELECT SUM(ton_kho_h1) FROM warehouse_h1_stock), 0::numeric(18,4))";
+        string h2SumExpr = wh == "H1"
+            ? "0::numeric(18,4)"
+            : "COALESCE((SELECT SUM(ton_kho_h2) FROM warehouse_h2_stock), 0::numeric(18,4))";
+
+        string dupCountSql = dupScope is not null
+            ? $"""
+               (SELECT COUNT(*)::int
+                FROM duplicate_material_queue d
+                LEFT JOIN import_batches b ON b.batch_id = d.batch_id
+                WHERE d.resolution_status = 'PENDING' AND {dupScope})
+               """
+            : "(SELECT COUNT(*)::int FROM duplicate_material_queue WHERE resolution_status = 'PENDING')";
+
+        string pendCountSql = pendScope is not null
+            ? $"""
+               (SELECT COUNT(*)::int
+                FROM pending_code_materials p
+                LEFT JOIN import_batches b ON b.batch_id = p.batch_id
+                WHERE p.status = 'PENDING' AND {pendScope})
+               """
+            : "(SELECT COUNT(*)::int FROM pending_code_materials WHERE status = 'PENDING')";
+
+        string summarySql = $"""
             SELECT
-                (SELECT COUNT(*)::int FROM materials) AS total_materials,
+                (SELECT COUNT(*)::int
+                 FROM materials m
+                 LEFT JOIN warehouse_h1_stock h1 ON h1.ma_vat_tu = m.ma_vat_tu
+                 LEFT JOIN warehouse_h2_stock h2 ON h2.ma_vat_tu = m.ma_vat_tu
+                 {matWhere}
+                ) AS total_materials,
                 (SELECT COUNT(*)::int FROM workshops WHERE is_active = TRUE) AS total_workshops,
-                COALESCE((SELECT SUM(ton_kho_h1) FROM warehouse_h1_stock), 0::numeric(18,4)) AS total_stock_h1,
-                COALESCE((SELECT SUM(ton_kho_h2) FROM warehouse_h2_stock), 0::numeric(18,4)) AS total_stock_h2,
+                {h1SumExpr} AS total_stock_h1,
+                {h2SumExpr} AS total_stock_h2,
                 (SELECT COUNT(*)::int
                  FROM materials m
                  LEFT JOIN material_min_max mm ON mm.ma_vat_tu = m.ma_vat_tu
                  LEFT JOIN warehouse_h1_stock h1 ON h1.ma_vat_tu = m.ma_vat_tu
                  LEFT JOIN warehouse_h2_stock h2 ON h2.ma_vat_tu = m.ma_vat_tu
                  WHERE (COALESCE(h1.ton_kho_h1, 0::numeric(18,4)) + COALESCE(h2.ton_kho_h2, 0::numeric(18,4))) < COALESCE(mm.min_qty, 0::numeric(18,4))
+                   {belowMinExtra}
                 ) AS below_min_count,
-                (SELECT COUNT(*)::int FROM orders WHERE tinh_trang_xu_ly NOT IN ('DA_NHAN_HANG', 'HUY')) AS open_orders_count,
-                (SELECT COUNT(*)::int FROM orders WHERE order_type = 'BELOW_MIN') AS below_min_orders_count,
-                (SELECT COUNT(*)::int FROM orders WHERE order_type = 'ENGINEER_REQUEST') AS engineer_orders_count,
-                (SELECT COUNT(*)::int FROM orders WHERE tinh_trang_xu_ly = 'DA_NHAN_HANG') AS received_orders_count,
-                (SELECT COUNT(*)::int FROM duplicate_material_queue WHERE resolution_status = 'PENDING') AS pending_duplicates_count,
-                (SELECT COUNT(*)::int FROM pending_code_materials WHERE status = 'PENDING') AS pending_codes_count;
+                (SELECT COUNT(*)::int FROM orders WHERE tinh_trang_xu_ly NOT IN ('DA_NHAN_HANG', 'HUY') {orderScopeAnd}) AS open_orders_count,
+                (SELECT COUNT(*)::int FROM orders WHERE order_type = 'BELOW_MIN' {orderScopeAnd}) AS below_min_orders_count,
+                (SELECT COUNT(*)::int FROM orders WHERE order_type = 'ENGINEER_REQUEST' {orderScopeAnd}) AS engineer_orders_count,
+                (SELECT COUNT(*)::int FROM orders WHERE tinh_trang_xu_ly = 'DA_NHAN_HANG' {orderScopeAnd}) AS received_orders_count,
+                {dupCountSql} AS pending_duplicates_count,
+                {pendCountSql} AS pending_codes_count;
             """;
 
-        const string workshopStatsSql = """
-            SELECT
-                w.workshop_code,
-                w.workshop_name,
-                COUNT(mwu.ma_vat_tu) FILTER (WHERE mwu.thiet_bi_su_dung_qty > 0)::int AS material_count,
-                COALESCE(SUM(mwu.thiet_bi_su_dung_qty), 0::numeric(18,4)) AS total_allocated_qty,
-                COALESCE(SUM(mwu.sl_thuc_te_qty), 0::numeric(18,4)) AS total_actual_qty
-            FROM workshops w
-            LEFT JOIN material_workshop_usage mwu ON mwu.workshop_code = w.workshop_code
-            WHERE w.is_active = TRUE
-            GROUP BY w.workshop_code, w.workshop_name, w.sort_order
-            ORDER BY w.sort_order ASC, w.workshop_code ASC;
-            """;
+        string workshopStatsSql = matScope is not null
+            ? $"""
+                WITH scoped_materials AS (
+                    SELECT m.ma_vat_tu
+                    FROM materials m
+                    LEFT JOIN warehouse_h1_stock h1 ON h1.ma_vat_tu = m.ma_vat_tu
+                    LEFT JOIN warehouse_h2_stock h2 ON h2.ma_vat_tu = m.ma_vat_tu
+                    WHERE {matScope}
+                )
+                SELECT
+                    w.workshop_code,
+                    w.workshop_name,
+                    COUNT(mwu.ma_vat_tu) FILTER (WHERE mwu.thiet_bi_su_dung_qty > 0)::int AS material_count,
+                    COALESCE(SUM(mwu.thiet_bi_su_dung_qty), 0::numeric(18,4)) AS total_allocated_qty,
+                    COALESCE(SUM(mwu.sl_thuc_te_qty), 0::numeric(18,4)) AS total_actual_qty
+                FROM workshops w
+                LEFT JOIN material_workshop_usage mwu
+                       ON mwu.workshop_code = w.workshop_code
+                      AND mwu.ma_vat_tu IN (SELECT ma_vat_tu FROM scoped_materials)
+                WHERE w.is_active = TRUE
+                GROUP BY w.workshop_code, w.workshop_name, w.sort_order
+                ORDER BY w.sort_order ASC, w.workshop_code ASC;
+                """
+            : """
+                SELECT
+                    w.workshop_code,
+                    w.workshop_name,
+                    COUNT(mwu.ma_vat_tu) FILTER (WHERE mwu.thiet_bi_su_dung_qty > 0)::int AS material_count,
+                    COALESCE(SUM(mwu.thiet_bi_su_dung_qty), 0::numeric(18,4)) AS total_allocated_qty,
+                    COALESCE(SUM(mwu.sl_thuc_te_qty), 0::numeric(18,4)) AS total_actual_qty
+                FROM workshops w
+                LEFT JOIN material_workshop_usage mwu ON mwu.workshop_code = w.workshop_code
+                WHERE w.is_active = TRUE
+                GROUP BY w.workshop_code, w.workshop_name, w.sort_order
+                ORDER BY w.sort_order ASC, w.workshop_code ASC;
+                """;
 
         await using var conn = await dbFactory.OpenConnectionAsync(ct);
 
@@ -233,7 +295,8 @@ public sealed class SparePartsRepository(IDbConnectionFactory dbFactory)
         bool belowMinOnly,
         int page,
         int pageSize,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        string? warehouse = null)
     {
         int safePage = Math.Max(1, page);
         int safeSize = Math.Clamp(pageSize, 1, 200);
@@ -241,6 +304,12 @@ public sealed class SparePartsRepository(IDbConnectionFactory dbFactory)
 
         var where = new List<string>();
         var parameters = new List<(string Name, object Value)>();
+
+        string? matScopeSql = WarehouseScopeFilter.BuildMaterialScopeSql(warehouse);
+        if (matScopeSql is not null)
+        {
+            where.Add(matScopeSql);
+        }
 
         bool hasSearch = !string.IsNullOrWhiteSpace(q);
         string? trimmedQ = hasSearch ? q!.Trim() : null;
@@ -287,7 +356,7 @@ public sealed class SparePartsRepository(IDbConnectionFactory dbFactory)
 
         string whereClause = where.Count > 0 ? $"WHERE {string.Join(" AND ", where)}" : string.Empty;
 
-        string countJoins = (belowMinOnly || hasSearch)
+        string countJoins = (belowMinOnly || hasSearch || matScopeSql is not null)
             ? """
               LEFT JOIN material_min_max mm   ON mm.ma_vat_tu = m.ma_vat_tu
               LEFT JOIN warehouse_h1_stock h1 ON h1.ma_vat_tu = m.ma_vat_tu
@@ -341,6 +410,14 @@ public sealed class SparePartsRepository(IDbConnectionFactory dbFactory)
                     COALESCE(mm.max_qty, 0::numeric(18,4))    AS max_qty,
                     COALESCE(h1.ton_kho_h1, 0::numeric(18,4)) AS ton_kho_h1,
                     COALESCE(h2.ton_kho_h2, 0::numeric(18,4)) AS ton_kho_h2,
+                    GREATEST(
+                        m.updated_at,
+                        COALESCE(mm.updated_at, m.updated_at),
+                        COALESCE(h1.updated_at, m.updated_at),
+                        COALESCE(h2.updated_at, m.updated_at)
+                    ) AS effective_updated_at,
+                    {WarehouseScopeFilter.BuildMaterialScopeSql("H1")} AS has_h1_scope,
+                    {WarehouseScopeFilter.BuildMaterialScopeSql("H2")} AS has_h2_scope,
                     {searchRankSelect}
                 FROM materials m
                 LEFT JOIN material_min_max mm   ON mm.ma_vat_tu = m.ma_vat_tu
@@ -400,7 +477,10 @@ public sealed class SparePartsRepository(IDbConnectionFactory dbFactory)
                 (pm.ton_kho_h1 + pm.ton_kho_h2)::numeric(18,4) AS tong_ton_kho,
                 ((pm.ton_kho_h1 + pm.ton_kho_h2) - pm.min_qty)::numeric(18,4) AS chenh_lech_min,
                 ((pm.ton_kho_h1 + pm.ton_kho_h2) < pm.min_qty) AS is_below_min,
-                GREATEST(0::numeric(18,4), pm.min_qty - (pm.ton_kho_h1 + pm.ton_kho_h2))::numeric(18,4) AS suggested_order_qty
+                GREATEST(0::numeric(18,4), pm.min_qty - (pm.ton_kho_h1 + pm.ton_kho_h2))::numeric(18,4) AS suggested_order_qty,
+                pm.effective_updated_at,
+                pm.has_h1_scope,
+                pm.has_h2_scope
             FROM paged_materials pm
             LEFT JOIN usage_agg u ON u.ma_vat_tu = pm.ma_vat_tu
             ORDER BY pm.search_rank ASC, pm.stt ASC NULLS LAST, pm.ma_vat_tu ASC;
@@ -425,7 +505,7 @@ public sealed class SparePartsRepository(IDbConnectionFactory dbFactory)
             await using var r = await cmd.ExecuteReaderAsync(ct);
             while (await r.ReadAsync(ct))
             {
-                items.Add(MapOverviewItem(r));
+                items.Add(MapOverviewItem(r, includeExtendedCols: true));
             }
         }
 
@@ -437,7 +517,8 @@ public sealed class SparePartsRepository(IDbConnectionFactory dbFactory)
         int page,
         int pageSize,
         CancellationToken ct = default,
-        string[]? codes = null)
+        string[]? codes = null,
+        string? warehouse = null)
     {
         int safePage = Math.Max(1, page);
         int safeSize = Math.Clamp(pageSize, 1, 200);
@@ -445,6 +526,12 @@ public sealed class SparePartsRepository(IDbConnectionFactory dbFactory)
 
         var where = new List<string>();
         string? searchPattern = null;
+
+        string? theKhoScopeSql = WarehouseScopeFilter.BuildTheKhoScopeSql(warehouse);
+        if (theKhoScopeSql is not null)
+        {
+            where.Add(theKhoScopeSql);
+        }
 
         if (codes is { Length: > 0 })
         {
@@ -1428,7 +1515,13 @@ public sealed class SparePartsRepository(IDbConnectionFactory dbFactory)
                 v.tong_sl_thuc_te, v.min_qty, v.max_qty,
                 v.ton_kho_h1, v.ton_kho_h2, v.tong_ton_kho,
                 v.chenh_lech_min, v.is_below_min, v.suggested_order_qty,
-                m.created_at, m.updated_at
+                m.created_at,
+                GREATEST(
+                    m.updated_at,
+                    COALESCE((SELECT mm.updated_at FROM material_min_max mm WHERE mm.ma_vat_tu = m.ma_vat_tu), m.updated_at),
+                    COALESCE((SELECT h1.updated_at FROM warehouse_h1_stock h1 WHERE h1.ma_vat_tu = m.ma_vat_tu), m.updated_at),
+                    COALESCE((SELECT h2.updated_at FROM warehouse_h2_stock h2 WHERE h2.ma_vat_tu = m.ma_vat_tu), m.updated_at)
+                ) AS effective_updated_at
             FROM v_spare_parts_overview v
             JOIN materials m ON m.ma_vat_tu = v.ma_vat_tu
             WHERE v.ma_vat_tu = @ma
@@ -1496,7 +1589,7 @@ public sealed class SparePartsRepository(IDbConnectionFactory dbFactory)
             h1Content, h2Content, usages, recentOrders, createdAt, updatedAt);
     }
 
-    private static SparePartOverviewItemDto MapOverviewItem(NpgsqlDataReader r) =>
+    private static SparePartOverviewItemDto MapOverviewItem(NpgsqlDataReader r, bool includeExtendedCols = false) =>
         new(
             r.IsDBNull(0) ? null : r.GetInt32(0),
             r.GetString(1),
@@ -1525,5 +1618,8 @@ public sealed class SparePartsRepository(IDbConnectionFactory dbFactory)
             r.GetDecimal(24),
             r.GetDecimal(25),
             r.GetBoolean(26),
-            r.GetDecimal(27));
+            r.GetDecimal(27),
+            includeExtendedCols && !r.IsDBNull(28) ? r.GetFieldValue<DateTimeOffset>(28) : null,
+            includeExtendedCols && !r.IsDBNull(29) && r.GetBoolean(29),
+            includeExtendedCols && !r.IsDBNull(30) && r.GetBoolean(30));
 }

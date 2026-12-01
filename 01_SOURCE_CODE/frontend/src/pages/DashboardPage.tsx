@@ -37,7 +37,14 @@ const displayWorkshopCode = (code: string) => code;
 
 export function DashboardPage() {
   const navigate = useNavigate();
-  const { dashboardSummary, refreshDashboardSummary, canEditH1, canEditH2 } = useAuth();
+  const {
+    dashboardSummary,
+    refreshDashboardSummary,
+    selectedWarehouse,
+    globalRefreshNonce,
+    canEditH1,
+    canEditH2,
+  } = useAuth();
 
   const [summary, setSummary] = useState<DashboardSummaryDto | null>(dashboardSummary);
   const [loading, setLoading] = useState(!dashboardSummary);
@@ -47,7 +54,7 @@ export function DashboardPage() {
     setLoading(true);
     setErrorMsg(null);
     try {
-      const data = await wmsApi.getDashboardSummary();
+      const data = await wmsApi.getDashboardSummary(selectedWarehouse);
       setSummary(data);
       void refreshDashboardSummary();
     } catch (err) {
@@ -63,7 +70,8 @@ export function DashboardPage() {
 
   useEffect(() => {
     void loadDashboard();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedWarehouse, globalRefreshNonce]);
 
   useEffect(() => {
     if (dashboardSummary) {
@@ -217,7 +225,7 @@ export function DashboardPage() {
           badgeVariant={pendingCodesCount > 0 ? 'warning' : 'success'}
           accent={pendingCodesCount > 0 ? 'warning' : 'success'}
           icon={<Tag className="h-4 w-4 text-[#F59E0B]" />}
-          onClick={() => navigate('/approvals?tab=pending-codes')}
+          onClick={() => navigate('/approvals?tab=pending_codes')}
         />
       </div>
 
@@ -383,13 +391,13 @@ export function DashboardPage() {
         >
           <Upload className="h-5 w-5 text-[#3B82F6]" />
           <p className="mt-2 text-xs font-semibold text-[#F1F5F9]">
-            Import Excel thông minh
+            Nhập liệu &amp; Thẻ kho tổng
           </p>
           <p className="mt-1 text-[11px] text-[#94A3B8]">
-            Tự nhận diện cột, phân luồng dữ liệu nhập kho, kèm Thẻ kho tổng H1 &amp; H2 và xuất Excel.
+            Nạp bảng kê vật tư, đối chiếu cột tự động, theo dõi Thẻ kho tổng H1 &amp; H2 và xuất báo cáo.
           </p>
           <span className="mt-2 inline-flex items-center gap-1 text-[11px] text-[#3B82F6]">
-            Mở Import Excel thông minh <ArrowRight className="h-3 w-3" />
+            Mở Nhập liệu &amp; Thẻ kho tổng <ArrowRight className="h-3 w-3" />
           </span>
         </button>
 

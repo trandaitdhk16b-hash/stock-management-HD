@@ -17,6 +17,7 @@ public sealed class OrdersController(OrderRepository orderRepo) : ControllerBase
         [FromQuery(Name = "order_type")] string? orderType,
         [FromQuery(Name = "tinh_trang_xu_ly")] string? tinhTrangXuLy,
         [FromQuery(Name = "kho_yeu_cau")] string? khoYeuCau,
+        [FromQuery] string? warehouse,
         [FromQuery(Name = "muc_do_uu_tien")] short? mucDoUuTien,
         [FromQuery] string? q,
         [FromQuery] bool mine = false,
@@ -30,10 +31,14 @@ public sealed class OrdersController(OrderRepository orderRepo) : ControllerBase
             return Unauthorized(new ApiErrorResponse(ErrorCodes.ErrUnauthorized, "Token không hợp lệ."));
         }
 
+        string? effectiveKho = !string.IsNullOrWhiteSpace(khoYeuCau)
+            ? khoYeuCau
+            : WarehouseScopeFilter.Normalize(warehouse);
+
         int safePage = Math.Max(1, page);
         int safeSize = Math.Clamp(pageSize, 1, 200);
         var (total, items) = await orderRepo.GetOrdersAsync(
-            orderType, tinhTrangXuLy, khoYeuCau, mucDoUuTien, q, mine, caller.UserId, safePage, safeSize, ct);
+            orderType, tinhTrangXuLy, effectiveKho, mucDoUuTien, q, mine, caller.UserId, safePage, safeSize, ct);
 
         return Ok(new { total, page = safePage, page_size = safeSize, items });
     }

@@ -28,7 +28,11 @@ interface AuthContextValue {
   setTableDensity: (density: TableDensity) => void;
   dashboardSummary: DashboardSummaryDto | null;
   summaryError: string | null;
+  globalRefreshNonce: number;
+  refreshingGlobal: boolean;
+  lastRefreshedAt: Date | null;
   refreshDashboardSummary: () => Promise<void>;
+  triggerGlobalRefresh: () => Promise<void>;
   login: (req: LoginRequest) => Promise<AuthUser>;
   logout: () => void;
   isAdmin: boolean;
@@ -48,22 +52,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [tableDensity, setTableDensity] = useState<TableDensity>('compact');
   const [dashboardSummary, setDashboardSummary] = useState<DashboardSummaryDto | null>(null);
   const [summaryError, setSummaryError] = useState<string | null>(null);
+  const [globalRefreshNonce, setGlobalRefreshNonce] = useState(0);
+  const [refreshingGlobal, setRefreshingGlobal] = useState(false);
+  const [lastRefreshedAt, setLastRefreshedAt] = useState<Date | null>(null);
 
   const refreshDashboardSummary = useCallback(async () => {
     if (!getStoredToken()) return;
     try {
-      const res = await wmsApi.getDashboardSummary();
+      const res = await wmsApi.getDashboardSummary(selectedWarehouse);
       setDashboardSummary({
         ...res,
         pending_codes_count: res.pending_codes_count ?? 0,
       });
       setSummaryError(null);
+      setLastRefreshedAt(new Date());
     } catch (err) {
       setSummaryError(
         err instanceof Error ? err.message : 'Không tải được dữ liệu tổng quan kho',
       );
     }
-  }, []);
+  }, [selectedWarehouse]);
+
+  const triggerGlobalRefresh = useCallback(async () => {
+    setRefreshingGlobal(true);
+    setGlobalRefreshNonce((n) => n + 1);
+    try {
+      await refreshDashboardSummary();
+    } finally {
+      window.setTimeout(() => setRefreshingGlobal(false), 300);
+    }
+  }, [refreshDashboardSummary]);
 
   useEffect(() => {
     const token = getStoredToken();
@@ -164,7 +182,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setTableDensity,
       dashboardSummary,
       summaryError,
+      globalRefreshNonce,
+      refreshingGlobal,
+      lastRefreshedAt,
       refreshDashboardSummary,
+      triggerGlobalRefresh,
       login,
       logout,
       isAdmin,
@@ -181,7 +203,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     tableDensity,
     dashboardSummary,
     summaryError,
+    globalRefreshNonce,
+    refreshingGlobal,
+    lastRefreshedAt,
     refreshDashboardSummary,
+    triggerGlobalRefresh,
     login,
     logout,
   ]);

@@ -18,6 +18,7 @@ public sealed class WarehousesController(SparePartsRepository repo) : Controller
         [FromQuery] string? codes,
         [FromQuery] int page = 1,
         [FromQuery(Name = "page_size")] int pageSize = 50,
+        [FromQuery] string? warehouse = null,
         CancellationToken ct = default)
     {
         CallerIdentity? caller = User.ToCallerIdentity();
@@ -35,7 +36,7 @@ public sealed class WarehousesController(SparePartsRepository repo) : Controller
                    .Take(200)
                    .ToArray();
 
-        var (total, items) = await repo.GetTheKhoTongAsync(q, safePage, safeSize, ct, codeFilter);
+        var (total, items) = await repo.GetTheKhoTongAsync(q, safePage, safeSize, ct, codeFilter, warehouse);
 
         return Ok(new
         {

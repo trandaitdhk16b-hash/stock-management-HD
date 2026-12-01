@@ -20,6 +20,7 @@ public sealed class PendingCodesController(PendingCodeRepository repo) : Control
         [FromQuery] string? q,
         [FromQuery] int page = 1,
         [FromQuery(Name = "page_size")] int pageSize = 200,
+        [FromQuery] string? warehouse = null,
         CancellationToken ct = default)
     {
         CallerIdentity? caller = User.ToCallerIdentity();
@@ -30,7 +31,7 @@ public sealed class PendingCodesController(PendingCodeRepository repo) : Control
 
         int safePage = Math.Max(1, page);
         int safeSize = Math.Clamp(pageSize, 1, 500);
-        var (total, pendingCount, items) = await repo.GetPendingCodesAsync(status, issueType, batchId, q, ct, safePage, safeSize);
+        var (total, pendingCount, items) = await repo.GetPendingCodesAsync(status, issueType, batchId, q, ct, safePage, safeSize, warehouse);
         return Ok(new { total, page = safePage, page_size = safeSize, pending_count = pendingCount, items });
     }
 

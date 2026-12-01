@@ -16,7 +16,8 @@ public sealed class DuplicateStagingRepository(IDbConnectionFactory dbFactory)
         string? q,
         CancellationToken ct = default,
         int page = 1,
-        int pageSize = 200)
+        int pageSize = 200,
+        string? warehouse = null)
     {
         int safePage = Math.Max(1, page);
         int safeSize = Math.Clamp(pageSize, 1, 500);
@@ -24,6 +25,12 @@ public sealed class DuplicateStagingRepository(IDbConnectionFactory dbFactory)
 
         var where = new List<string>();
         var parameters = new List<(string Name, object Value)>();
+
+        string? dupScopeSql = WarehouseScopeFilter.BuildStagingQueueScopeSql(warehouse, "d", "b");
+        if (dupScopeSql is not null)
+        {
+            where.Add(dupScopeSql);
+        }
 
         if (!string.IsNullOrWhiteSpace(status) && !string.Equals(status.Trim(), "ALL", StringComparison.OrdinalIgnoreCase))
         {
@@ -58,11 +65,19 @@ public sealed class DuplicateStagingRepository(IDbConnectionFactory dbFactory)
 
         string whereClause = where.Count > 0 ? $"WHERE {string.Join(" AND ", where)}" : string.Empty;
 
-        const string pendingSql = "SELECT COUNT(*)::int FROM duplicate_material_queue WHERE resolution_status = 'PENDING';";
+        string pendingSql = dupScopeSql is not null
+            ? $"""
+               SELECT COUNT(*)::int
+               FROM duplicate_material_queue d
+               LEFT JOIN import_batches b ON b.batch_id = d.batch_id
+               WHERE d.resolution_status = 'PENDING' AND {dupScopeSql};
+               """
+            : "SELECT COUNT(*)::int FROM duplicate_material_queue WHERE resolution_status = 'PENDING';";
 
         string countSql = $"""
             SELECT COUNT(*)::int
             FROM duplicate_material_queue d
+            LEFT JOIN import_batches b ON b.batch_id = d.batch_id
             LEFT JOIN materials m ON m.ma_vat_tu = COALESCE(d.existing_ma_vat_tu, d.normalized_ma_vat_tu)
             {whereClause};
             """;

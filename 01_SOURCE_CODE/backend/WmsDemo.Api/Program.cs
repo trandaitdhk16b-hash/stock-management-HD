@@ -67,6 +67,7 @@ builder.Services.AddScoped<OrderRepository>();
 builder.Services.AddScoped<DuplicateStagingRepository>();
 builder.Services.AddScoped<ImportPipelineRepository>();
 builder.Services.AddScoped<PendingCodeRepository>();
+builder.Services.AddScoped<DailyTasksRepository>();
 
 builder.Services.AddCors(options =>
 {

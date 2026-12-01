@@ -473,6 +473,8 @@ export function InventoryPage() {
   const {
     user,
     tableDensity,
+    selectedWarehouse,
+    globalRefreshNonce,
     canEditH1: authCanEditH1,
     canEditH2: authCanEditH2,
     refreshDashboardSummary,
@@ -544,6 +546,11 @@ export function InventoryPage() {
     return () => window.clearTimeout(timer);
   }, [searchText, debouncedQ]);
 
+  // Reset to page 1 when global warehouse filter changes
+  useEffect(() => {
+    setPage(1);
+  }, [selectedWarehouse]);
+
   // Fetch Overview + The Kho Tong with AbortController & safe pageSize=200 support
   useEffect(() => {
     const controller = new AbortController();
@@ -566,6 +573,7 @@ export function InventoryPage() {
               q: debouncedQ || undefined,
               workshop: workshopFilter || undefined,
               below_min_only: belowMinOnly,
+              warehouse: selectedWarehouse,
               page,
               page_size: pageSize,
             },
@@ -592,6 +600,7 @@ export function InventoryPage() {
             wmsApi.getOverview(
               {
                 q: debouncedQ || undefined,
+                warehouse: selectedWarehouse,
                 page,
                 page_size: pageSize,
               },
@@ -601,6 +610,7 @@ export function InventoryPage() {
               .getTheKhoTong(
                 {
                   q: debouncedQ || undefined,
+                  warehouse: selectedWarehouse,
                   page,
                   page_size: pageSize,
                 },
@@ -686,11 +696,27 @@ export function InventoryPage() {
       active = false;
       controller.abort();
     };
-  }, [debouncedQ, workshopFilter, belowMinOnly, page, pageSize, reloadNonce]);
+  }, [
+    debouncedQ,
+    workshopFilter,
+    belowMinOnly,
+    selectedWarehouse,
+    page,
+    pageSize,
+    reloadNonce,
+    globalRefreshNonce,
+  ]);
 
-  const triggerReload = useCallback(() => {
-    setReloadNonce((n) => n + 1);
-  }, []);
+  const triggerReload = useCallback(
+    (notify = false) => {
+      setReloadNonce((n) => n + 1);
+      void refreshDashboardSummary();
+      if (notify) {
+        pushToast('info', 'Đã làm mới dữ liệu tồn kho');
+      }
+    },
+    [pushToast, refreshDashboardSummary],
+  );
 
   const handlePageSizeChange = useCallback((nextSize: number) => {
     setPageSize(nextSize);
@@ -1068,6 +1094,16 @@ export function InventoryPage() {
           );
         },
       },
+      {
+        accessorKey: 'updated_at',
+        header: 'Ngày cập nhật',
+        size: 155,
+        cell: ({ row }) => (
+          <span className="wms-tabular text-[11px] text-[#CBD5E1]">
+            {formatDateTime(row.original.updated_at)}
+          </span>
+        ),
+      },
     ],
     [canEditH1, canEditH2, isEngineer, openStockModal],
   );
@@ -1216,9 +1252,10 @@ export function InventoryPage() {
           <Button
             variant="ghost"
             size="sm"
-            onClick={triggerReload}
-            icon={<RefreshCw className="h-3.5 w-3.5" />}
-            title="Tải lại"
+            disabled={loading}
+            onClick={() => triggerReload(true)}
+            icon={<RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin text-[#3B82F6]' : ''}`} />}
+            title="Làm mới dữ liệu tồn kho"
           />
         </div>
       </div>

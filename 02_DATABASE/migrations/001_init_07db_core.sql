@@ -820,4 +820,32 @@ WHERE p.min_qty > 0
        END + COALESCE(oo.dang_mua_qty, 0::numeric(18,4))) < p.min_qty
   );
 
+-- -----------------------------------------------------------------------------
+-- 6. Bảng staff_daily_tasks: Theo dõi & kiểm soát công việc hàng ngày của nhân sự kho
+--    (Nhân sự lưu là tự động khóa chốt; chỉ Quản trị viên mới được phép mở khóa/chỉnh sửa)
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS staff_daily_tasks (
+    task_id            BIGSERIAL PRIMARY KEY,
+    work_date          DATE NOT NULL DEFAULT CURRENT_DATE,
+    assigned_user_id   UUID NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    title              TEXT NOT NULL,
+    description        TEXT,
+    warehouse_scope    VARCHAR(10) NOT NULL DEFAULT 'ALL',
+    workshop_code      VARCHAR(20),
+    deadline           TIMESTAMPTZ,
+    status             VARCHAR(24) NOT NULL DEFAULT 'IN_PROGRESS',
+    result_note        TEXT,
+    completed_at       TIMESTAMPTZ,
+    is_locked          BOOLEAN NOT NULL DEFAULT TRUE,
+    created_by_user_id UUID NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+    updated_by_user_id UUID REFERENCES users(user_id) ON DELETE SET NULL,
+    created_at         TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at         TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CHECK (warehouse_scope IN ('ALL', 'H1', 'H2')),
+    CHECK (status IN ('IN_PROGRESS', 'COMPLETED'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_sdt_user_date ON staff_daily_tasks (assigned_user_id, work_date DESC);
+CREATE INDEX IF NOT EXISTS idx_sdt_date_status ON staff_daily_tasks (work_date DESC, status);
+
 COMMIT;
